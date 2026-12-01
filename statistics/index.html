@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendomiser statistics</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0E0E0E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23F89728'/><text x='32' y='49' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='50' fill='%23000'>R</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0E0E0E; --surface:#1A1A1A; --surface-2:#141414; --ink:#F2F2F2; --muted:#A8A8A8; --faint:#6E6E6E; --line:#2E2E2E;
+  --brass:#F89728; --grid:#2A2A2A; --focus:#8DB4FF;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.5 var(--body)}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.top{border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font:800 1.25rem/1 var(--body);margin:0;letter-spacing:-.01em}
+.brand .mark{width:20px;height:20px;background:var(--brass)}
+.brand small{font:600 .95rem/1 var(--body);color:var(--muted);letter-spacing:0}
+.period{margin-left:auto;display:flex;align-items:center;gap:10px;font:700 .72rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.period select{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:8px 10px;font:600 .9rem/1 var(--body);letter-spacing:0;text-transform:none}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}
+h2{font:800 1.15rem/1.2 var(--body);margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0 0 16px;color:var(--muted);font-size:.88rem}
+section{margin:0 0 34px}
+.card{background:var(--surface);border-top:3px solid var(--brass);padding:18px 20px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+/* stat tiles */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.kpi{background:var(--surface);padding:16px 18px;border-top:3px solid var(--brass)}
+.kpi .lab{font:700 .7rem/1.2 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.kpi .val{font:800 2.1rem/1.1 var(--body);margin-top:8px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.kpi .val.text{font-size:1.35rem;line-height:1.25}
+.kpi .note{color:var(--muted);font-size:.82rem;margin-top:4px}
+/* ranked bars (one series per chart, one hue) */
+.bars{display:grid;grid-template-columns:minmax(110px,max-content) 1fr;gap:6px 12px;align-items:center}
+.who{display:flex;align-items:center;gap:8px;min-width:0;font-weight:600;font-size:.9rem}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av{width:22px;height:22px;flex:none;border-radius:50%;object-fit:cover;display:block;overflow:hidden}
+.track{position:relative;height:22px;display:flex;align-items:center;border-left:1px solid var(--grid)}
+.bar{height:18px;background:var(--brass);border-radius:0 4px 4px 0;min-width:2px}
+.bar.zero{background:none;min-width:0}
+.bar-val{margin-left:8px;font:700 .85rem/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.bar-val small{color:var(--muted);font-weight:600;margin-left:4px}
+.empty-chart{color:var(--muted);font-size:.88rem}
+/* tables */
+.tbl-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font:700 .7rem/1.2 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);cursor:pointer;user-select:none}
+th[aria-sort] span::after{content:' \2193';color:var(--brass)}
+th[aria-sort="ascending"] span::after{content:' \2191'}
+td.dim{color:var(--faint)}
+/* awards */
+.award{background:var(--surface);padding:16px 18px;display:flex;gap:14px;align-items:flex-start}
+.award .ic{font-size:1.7rem;line-height:1}
+.award h3{margin:0;font:700 .72rem/1.2 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.award .w{font:800 1.15rem/1.25 var(--body);margin-top:6px;display:flex;align-items:center;gap:8px}
+.award .d{color:var(--muted);font-size:.84rem;margin-top:3px}
+/* standups */
+.standup{display:grid;grid-template-columns:110px 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:start}
+.standup .date{font-weight:700;font-size:.88rem}
+.standup .date small{display:block;color:var(--muted);font-weight:500}
+.chain{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);padding:4px 8px 4px 4px;font-size:.84rem;font-weight:600}
+.chip .n{color:var(--muted);font-weight:700;font-size:.75rem;min-width:14px;text-align:center}
+.chip .g{font-size:.95rem}
+.more-btn{background:none;border:none;color:var(--brass);font:700 .72rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;padding:12px 0;border-bottom:2px solid var(--brass)}
+/* data tools */
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:var(--ink);color:#000;border:none;padding:10px 16px;font:800 .72rem/1 var(--body);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.btn.primary{background:var(--brass)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn.danger{background:transparent;color:#EF7B6B;box-shadow:inset 0 0 0 1px #5A2A24}
+.msg{color:var(--muted);font-size:.85rem;min-height:1.3em;margin:10px 0 0}
+.blank{background:var(--surface);padding:40px 24px;text-align:center}
+.blank h2{font-size:1.4rem}
+.blank p{color:var(--muted);max-width:52ch;margin:8px auto 0}
+.tip{position:fixed;z-index:20;pointer-events:none;background:#000;color:var(--ink);border:1px solid var(--line);padding:6px 9px;font-size:.8rem;max-width:280px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:640px){ .standup{grid-template-columns:1fr} .period{margin-left:0} }
+@media print{ .tools,.period select{display:none} body{background:#fff;color:#000} }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <h1 class="brand"><span class="mark" aria-hidden="true"></span>Rendomiser <small>Statistics</small></h1>
+  <label class="period">Period <select id="period" aria-label="Period"></select></label>
+</div></header>
+<main id="main"></main>
+<div class="tip" id="tip" hidden role="tooltip"></div>
+<script>
+'use strict';
+const STATS_KEY = 'rendomiser-stats-v1', LIST_KEY = 'lucky-dip-v1';
+const GAMES = { wheel: ['\u{1F3A1}', 'Wheel'], plinko: ['\u{1F579}️', 'Pinball'], race: ['\u{1F3C7}', 'Horse race'], marbles: ['\u{1F3C1}', 'Marble race'], battle: ['\u{1F300}', 'Spinning tops'] };
+const ORDERED = ['race', 'marbles', 'battle']; // games with a full finishing order
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const monthName = ym => { const [y, m] = ym.split('-'); return MONTHS[+m - 1] + ' ' + y; };
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
+
+function load(){
+  let st = null, list = null;
+  try { st = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); } catch (e) {}
+  try { list = JSON.parse(localStorage.getItem(LIST_KEY) || 'null'); } catch (e) {}
+  if (!st || st.v !== 1 || !Array.isArray(st.picks)) st = { v: 1, people: {}, picks: [] };
+  const pics = {};
+  if (list) [...(list.options || []), ...(list.drawn || [])].forEach(o => { if (o && o.id){ pics[o.id] = o; } });
+  return { st, pics };
+}
+let DATA = load();
+
+// ---------- people ----------
+function person(id){
+  const p = DATA.st.people[id] || {}, cur = DATA.pics[id] || {};
+  return { id, name: cur.name || p.name || 'Someone', color: cur.color || p.color || '#555', img: cur.img || null };
+}
+function avatar(p){
+  if (p.img) return `<img class="av" src="${esc(p.img)}" alt="">`;
+  const fg = lum(p.color) > 0.45 ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.88)';
+  return `<svg class="av" viewBox="0 0 100 100" aria-hidden="true" style="background:${esc(p.color)}"><circle cx="50" cy="40" r="20" fill="${fg}"/><path d="M13 96a37 33 0 0 1 74 0z" fill="${fg}"/></svg>`;
+}
+function lum(hex){ const n = parseInt(String(hex).slice(1), 16) || 0, f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(n >> 16) + 0.7152 * f(n >> 8 & 255) + 0.0722 * f(n & 255); }
+const whoHTML = id => { const p = person(id); return `<span class="who">${avatar(p)}<span>${esc(p.name)}</span></span>`; };
+
+// ---------- the numbers ----------
+function compute(picks){
+  const sessions = new Map();
+  picks.forEach(pk => { if (!sessions.has(pk.s)) sessions.set(pk.s, []); sessions.get(pk.s).push(pk); });
+  sessions.forEach(list => list.sort((a, b) => a.pos - b.pos));
+  const ids = new Set(); picks.forEach(pk => { ids.add(pk.w); (pk.field || []).forEach(i => ids.add(i)); });
+  const P = {}; ids.forEach(id => { P[id] = { id, picked: 0, first: 0, last: 0, posSum: 0, games: {}, inField: 0, places: 0, placeSum: 0, finLast: 0, podium: 0, played: 0, ringOuts: 0, spinOuts: 0, bestScore: null }; });
+  const games = {}; let hi = null;
+  picks.forEach(pk => {
+    const p = P[pk.w]; p.picked++; p.posSum += pk.pos; p.games[pk.game] = (p.games[pk.game] || 0) + 1;
+    games[pk.game] = (games[pk.game] || 0) + 1;
+    (pk.field || []).forEach(i => { P[i].inField++; });
+    if (Array.isArray(pk.order) && pk.order.length > 1){
+      const L = pk.order.length;
+      pk.order.forEach((id, k) => { const q = P[id]; if (!q) return; q.played++; q.placeSum += (L - 1 - k) / (L - 1); if (k === L - 1) q.finLast++; if (k < 3 && L > 3) q.podium++; });
+    }
+    if (pk.outs) Object.entries(pk.outs).forEach(([id, kind]) => { if (P[id]){ if (kind === 'spin') P[id].spinOuts++; else P[id].ringOuts++; } });
+    if (typeof pk.score === 'number'){ if (!hi || pk.score > hi.score) hi = { score: pk.score, w: pk.w, day: pk.day }; if (p.bestScore == null || pk.score > p.bestScore) p.bestScore = pk.score; }
+  });
+  // first and last confirmed pick of each standup. Standups often don't get through everyone (people missed, added part-way,
+  // or the final person never confirmed), so "last" is simply the last confirmed pick, in any standup with at least two picks.
+  let firstStreak = { id: null, n: 0 }, run = { id: null, n: 0 };
+  [...sessions.values()].sort((a, b) => a[0].t - b[0].t).forEach(list => {
+    const f = list.find(x => x.pos === 1); if (f){ P[f.w].first++; run = run.id === f.w ? { id: f.w, n: run.n + 1 } : { id: f.w, n: 1 }; if (run.n > firstStreak.n) firstStreak = { ...run }; }
+    const end = list[list.length - 1]; if (end && list.length > 1 && P[end.w]) P[end.w].last++;
+  });
+  return { P, sessions, games, hi, firstStreak, picks };
+}
+
+// ---------- rendering ----------
+const tip = $('#tip');
+document.addEventListener('pointermove', e => {
+  const t = e.target.closest('[data-tip]');
+  if (!t){ tip.hidden = true; return; }
+  tip.textContent = t.dataset.tip; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), x = Math.min(innerWidth - r.width - 8, e.clientX + 14), y = Math.min(innerHeight - r.height - 8, e.clientY + 14);
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+});
+document.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+function bars(rows, unit, max){
+  rows = rows.filter(r => r.v > 0);
+  if (!rows.length) return '<p class="empty-chart">Nothing yet for this period.</p>';
+  max = max || Math.max(...rows.map(r => r.v));
+  return `<div class="bars" role="list">${rows.map(r => {
+    const p = person(r.id), pct = max ? r.v / max * 78 : 0, lbl = `${p.name}: ${r.label || fmt(r.v) + ' ' + unit}`;
+    return `<div role="listitem" style="display:contents">${whoHTML(r.id)}<div class="track" data-tip="${esc(lbl + (r.extra ? ' · ' + r.extra : ''))}" aria-label="${esc(lbl)}"><div class="bar" style="width:${pct.toFixed(1)}%"></div><span class="bar-val">${esc(r.label || fmt(r.v))}${r.extra ? `<small>${esc(r.extra)}</small>` : ''}</span></div></div>`;
+  }).join('')}</div>`;
+}
+function sortable(tbl){
+  tbl.querySelectorAll('th').forEach((th, ci) => {
+    th.tabIndex = 0;
+    const go = () => {
+      const asc = th.getAttribute('aria-sort') === 'descending';
+      tbl.querySelectorAll('th').forEach(x => x.removeAttribute('aria-sort')); th.setAttribute('aria-sort', asc ? 'ascending' : 'descending');
+      const body = tbl.tBodies[0], rows = [...body.rows];
+      rows.sort((a, b) => { const va = a.cells[ci].dataset.v, vb = b.cells[ci].dataset.v; const na = parseFloat(va), nb = parseFloat(vb);
+        const c = isNaN(na) || isNaN(nb) ? String(va).localeCompare(String(vb)) : na - nb; return asc ? c : -c; });
+      rows.forEach(r => body.appendChild(r));
+    };
+    th.onclick = go; th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } };
+  });
+}
+function render(){
+  const sel = $('#period'), period = sel.value, all = DATA.st.picks;
+  const picks = period === 'all' ? all.slice() : all.filter(pk => pk.day.startsWith(period));
+  const main = $('#main');
+  if (!all.length){
+    main.innerHTML = `<div class="blank"><h2>No picks recorded yet</h2><p>Statistics build up automatically from every confirmed pick in Rendomiser on this computer and browser. Come back after a standup or two.</p></div>${toolsHTML()}`;
+    wireTools(); return;
+  }
+  const C = compute(picks), people = Object.values(C.P), label = period === 'all' ? 'all time' : monthName(period);
+  if (!picks.length){ main.innerHTML = `<div class="blank"><h2>Nothing in ${esc(label)}</h2><p>Pick another period above.</p></div>${toolsHTML()}`; wireTools(); return; }
+  const topGame = Object.entries(C.games).sort((a, b) => b[1] - a[1])[0];
+  const byPicked = people.slice().sort((a, b) => b.picked - a.picked || person(a.id).name.localeCompare(person(b.id).name));
+  const sessCount = C.sessions.size;
+  let html = '';
+  // headline numbers
+  html += `<section><div class="kpis">
+    <div class="kpi"><div class="lab">Standups</div><div class="val">${fmt(sessCount)}</div><div class="note">${esc(label)}</div></div>
+    <div class="kpi"><div class="lab">Picks</div><div class="val">${fmt(picks.length)}</div><div class="note">${fmt(picks.length / Math.max(1, sessCount), 1)} per standup</div></div>
+    <div class="kpi"><div class="lab">Most played game</div><div class="val text">${topGame ? GAMES[topGame[0]][0] + ' ' + esc(GAMES[topGame[0]][1]) : '—'}</div><div class="note">${topGame ? fmt(topGame[1]) + ' of ' + fmt(picks.length) + ' picks' : ''}</div></div>
+    <div class="kpi"><div class="lab">Pinball high score</div><div class="val">${C.hi ? fmt(C.hi.score) : '—'}</div><div class="note">${C.hi ? esc(person(C.hi.w).name) + ', ' + new Date(C.hi.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : 'No pinball yet'}</div></div>
+  </div></section>`;
+  // awards
+  const best = (key, f = x => x[key], min = 1) => { const c = people.filter(p => f(p) >= min).sort((a, b) => f(b) - f(a)); return c.length ? c[0] : null; };
+  const awards = [];
+  const early = best('first'); if (early) awards.push(['\u{1F305}', 'Early bird', early.id, `Picked first in ${early.first} of ${sessCount} standup${sessCount === 1 ? '' : 's'}`]);
+  const late = best('last'); if (late) awards.push(['\u{1F319}', 'Saved for last', late.id, `Picked last in ${late.last} standup${late.last === 1 ? '' : 's'}`]);
+  const most = byPicked[0]; if (most && most.picked) awards.push(['\u{1F3AF}', 'Most picked', most.id, `${most.picked} pick${most.picked === 1 ? '' : 's'}`]);
+  if (C.hi) awards.push(['\u{1F579}️', 'Pinball wizard', C.hi.w, `High score of ${fmt(C.hi.score)}`]);
+  const racer = best('racing', p => (p.games.race || 0) + (p.games.marbles || 0)); if (racer) awards.push(['\u{1F3C7}', 'Speed demon', racer.id, `${(racer.games.race || 0) + (racer.games.marbles || 0)} race win${(racer.games.race || 0) + (racer.games.marbles || 0) === 1 ? '' : 's'} (horses and marbles)`]);
+  const spinner = best('tops', p => p.games.battle || 0); if (spinner) awards.push(['\u{1F300}', 'Top spinner', spinner.id, `${spinner.games.battle} spinning tops win${spinner.games.battle === 1 ? '' : 's'}`]);
+  const unlucky = best('finLast'); if (unlucky) awards.push(['\u{1F422}', 'Brought up the rear', unlucky.id, `Finished last ${unlucky.finLast} time${unlucky.finLast === 1 ? '' : 's'} in races and battles`]);
+  const ringer = best('ringOuts'); if (ringer) awards.push(['\u{1F4A5}', 'Knocked out', ringer.id, `Knocked out of the ring ${ringer.ringOuts} time${ringer.ringOuts === 1 ? '' : 's'}`]);
+  if (C.firstStreak.n >= 2) awards.push(['\u{1F525}', 'First-pick streak', C.firstStreak.id, `Picked first in ${C.firstStreak.n} standups in a row`]);
+  html += `<section><h2>Awards</h2><p class="sub">${esc(label[0].toUpperCase() + label.slice(1))}.</p><div class="grid3">${awards.map(([ic, t, id, d]) => { const p = person(id); return `<div class="award"><div class="ic" aria-hidden="true">${ic}</div><div><h3>${esc(t)}</h3><div class="w">${avatar(p)}${esc(p.name)}</div><div class="d">${esc(d)}</div></div></div>`; }).join('')}</div></section>`;
+  // charts
+  const maxPick = Math.max(1, ...people.map(p => p.picked));
+  html += `<section><h2>Who got picked</h2><p class="sub">Confirmed picks in ${esc(label)}. Hover a bar for details.</p><div class="card">${bars(byPicked.map(p => ({ id: p.id, v: p.picked, extra: p.first ? `${p.first} first` : '' })), 'picks', maxPick)}</div></section>`;
+  html += `<section><div class="grid2">
+    <div><h2>Picked first</h2><p class="sub">Times someone opened the standup.</p><div class="card">${bars(people.slice().sort((a, b) => b.first - a.first).map(p => ({ id: p.id, v: p.first })), 'times first')}</div></div>
+    <div><h2>Picked last</h2><p class="sub">Times someone was the last confirmed pick of a standup.</p><div class="card">${bars(people.slice().sort((a, b) => b.last - a.last).map(p => ({ id: p.id, v: p.last })), 'times last')}</div></div>
+  </div></section>`;
+  // results table
+  const ordered = people.filter(p => p.played);
+  html += `<section><h2>Everyone</h2><p class="sub">Click a heading to sort. “Beat” is the share of the field someone finished ahead of on average, across horse races, marble races and spinning tops (higher is better).</p><div class="card tbl-wrap"><table id="peopleTbl"><thead><tr>
+    <th scope="col"><span>Person</span></th><th scope="col" aria-sort="descending"><span>Picked</span></th><th scope="col"><span>First</span></th><th scope="col"><span>Last</span></th><th scope="col"><span>Avg pick position</span></th>
+    <th scope="col"><span>Races &amp; battles</span></th><th scope="col"><span>Beat (avg)</span></th><th scope="col"><span>Top 3</span></th><th scope="col"><span>Came last</span></th><th scope="col"><span>Best pinball</span></th>
+  </tr></thead><tbody>${byPicked.map(p => { const pp = person(p.id), ap = p.picked ? p.posSum / p.picked : null, pl = p.played ? p.placeSum / p.played * 100 : null;
+    const td = (v, shown, dim) => `<td data-v="${v == null ? -1 : v}"${dim ? ' class="dim"' : ''}>${shown}</td>`;
+    return `<tr><td data-v="${esc(pp.name)}">${whoHTML(p.id)}</td>${td(p.picked, fmt(p.picked), !p.picked)}${td(p.first, fmt(p.first), !p.first)}${td(p.last, fmt(p.last), !p.last)}${td(ap, ap == null ? '—' : fmt(ap, 1), ap == null)}${td(p.played, fmt(p.played), !p.played)}${td(pl == null ? -1 : pl, pl == null ? '—' : fmt(pl, 0) + '%', pl == null)}${td(p.podium, fmt(p.podium), !p.podium)}${td(p.finLast, fmt(p.finLast), !p.finLast)}${td(p.bestScore, p.bestScore == null ? '—' : fmt(p.bestScore), p.bestScore == null)}</tr>`; }).join('')}</tbody></table></div></section>`;
+  // picks by game
+  const gk = Object.keys(GAMES).filter(g => C.games[g]);
+  html += `<section><h2>Picks by game</h2><p class="sub">Which game picked whom.</p><div class="card tbl-wrap"><table id="gameTbl"><thead><tr><th scope="col"><span>Person</span></th>${gk.map(g => `<th scope="col"><span>${GAMES[g][0]} ${esc(GAMES[g][1])}</span></th>`).join('')}<th scope="col" aria-sort="descending"><span>Total</span></th></tr></thead><tbody>${byPicked.filter(p => p.picked).map(p => `<tr><td data-v="${esc(person(p.id).name)}">${whoHTML(p.id)}</td>${gk.map(g => `<td data-v="${p.games[g] || 0}"${p.games[g] ? '' : ' class="dim"'}>${p.games[g] || 0}</td>`).join('')}<td data-v="${p.picked}">${p.picked}</td></tr>`).join('')}<tr><td data-v="~"><b>All</b></td>${gk.map(g => `<td data-v="${C.games[g]}"><b>${C.games[g]}</b></td>`).join('')}<td data-v="${picks.length}"><b>${picks.length}</b></td></tr></tbody></table></div></section>`;
+  // standups
+  const sess = [...C.sessions.values()].sort((a, b) => b[0].t - a[0].t);
+  html += `<section><h2>Standups</h2><p class="sub">Pick order for each standup, newest first.</p><div class="card" id="standups">${sess.slice(0, 12).map(standupHTML).join('')}${sess.length > 12 ? `<button class="more-btn" id="moreSess">Show all ${sess.length}</button>` : ''}</div></section>`;
+  html += toolsHTML();
+  main.innerHTML = html;
+  ['peopleTbl', 'gameTbl'].forEach(id => { const t = document.getElementById(id); if (t) sortable(t); });
+  const mb = $('#moreSess'); if (mb) mb.onclick = () => { $('#standups').innerHTML = sess.map(standupHTML).join(''); };
+  wireTools();
+}
+function standupHTML(list){
+  const d = new Date(list[0].t);
+  return `<div class="standup"><div class="date">${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}<small>${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</small></div><div class="chain">${list.map(pk => { const p = person(pk.w), g = GAMES[pk.game] || ['?', pk.game];
+    return `<span class="chip" data-tip="${esc(`${ordinal(pk.pos)} pick: ${p.name}, by ${g[1]}${typeof pk.score === 'number' ? ' (score ' + fmt(pk.score) + ')' : ''}`)}"><span class="n">${pk.pos}</span>${avatar(p)}${esc(p.name)}<span class="g" aria-label="${esc(g[1])}">${g[0]}</span></span>`; }).join('')}</div></div>`;
+}
+
+// ---------- recap text, backup and restore ----------
+function toolsHTML(){
+  return `<section><h2>Data</h2><p class="sub">Everything is stored in this browser only. Export a backup now and then, or to move it to another computer.</p><div class="tools">
+    <button class="btn primary" id="copyRecap">Copy recap text</button>
+    <button class="btn" id="exportBtn">Export</button>
+    <label class="btn ghost" style="position:relative;overflow:hidden">Import<input type="file" id="importFile" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+    <button class="btn danger" id="clearBtn">Clear statistics</button>
+  </div><p class="msg" id="msg" role="status"></p></section>`;
+}
+function say(t){ const m = $('#msg'); if (m) m.textContent = t; }
+function recapText(){
+  const period = $('#period').value, label = period === 'all' ? 'All time' : monthName(period);
+  const picks = period === 'all' ? DATA.st.picks : DATA.st.picks.filter(pk => pk.day.startsWith(period));
+  if (!picks.length) return '';
+  const C = compute(picks), ppl = Object.values(C.P), name = id => person(id).name, top = (f) => ppl.slice().sort((a, b) => f(b) - f(a))[0];
+  const lines = [`Rendomiser recap: ${label}`, `${C.sessions.size} standups, ${picks.length} picks.`];
+  const e = top(p => p.first); if (e && e.first) lines.push(`Early bird: ${name(e.id)} (picked first ${e.first} times)`);
+  const l = top(p => p.last); if (l && l.last) lines.push(`Saved for last: ${name(l.id)} (picked last ${l.last} times)`);
+  const m = top(p => p.picked); if (m) lines.push(`Most picked: ${name(m.id)} (${m.picked})`);
+  if (C.hi) lines.push(`Pinball high score: ${fmt(C.hi.score)} (${name(C.hi.w)})`);
+  const r = top(p => p.finLast); if (r && r.finLast) lines.push(`Brought up the rear: ${name(r.id)} (finished last ${r.finLast} times)`);
+  const g = Object.entries(C.games).sort((a, b) => b[1] - a[1])[0]; if (g) lines.push(`Most played game: ${GAMES[g[0]][1]} (${g[1]} picks)`);
+  return lines.join('\n');
+}
+function wireTools(){
+  const cr = $('#copyRecap');
+  cr.onclick = async () => { const t = recapText(); if (!t){ say('Nothing to recap for this period.'); return; } try { await navigator.clipboard.writeText(t); say('Recap copied, ready to paste into Teams.'); } catch (e) { say(t); } };
+  $('#exportBtn').onclick = () => {
+    const blob = new Blob([JSON.stringify(DATA.st, null, 1)], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `rendomiser-stats-${new Date().toISOString().slice(0, 10)}.json`; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000); say(`Exported ${DATA.st.picks.length} picks.`);
+  };
+  $('#importFile').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d || d.v !== 1 || !Array.isArray(d.picks)) throw new Error('bad');
+      const keyOf = pk => pk.t + '|' + pk.w, have = new Set(DATA.st.picks.map(keyOf)); let added = 0;
+      d.picks.forEach(pk => { if (pk && typeof pk.t === 'number' && typeof pk.w === 'string' && typeof pk.day === 'string' && GAMES[pk.game] && !have.has(keyOf(pk))){ DATA.st.picks.push(pk); have.add(keyOf(pk)); added++; } });
+      Object.entries(d.people || {}).forEach(([id, p]) => { if (!DATA.st.people[id] && p && typeof p.name === 'string') DATA.st.people[id] = { name: p.name.slice(0, 80), color: /^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#555' }; });
+      DATA.st.picks.sort((a, b) => a.t - b.t);
+      localStorage.setItem(STATS_KEY, JSON.stringify(DATA.st)); fillPeriods(); render(); say(`Imported ${added} new pick${added === 1 ? '' : 's'} (duplicates skipped).`);
+    } catch (err) { say('That file couldn’t be read as Rendomiser statistics.'); }
+  };
+  let armed = null;
+  $('#clearBtn').onclick = () => { // click twice to confirm (pop-up confirm boxes are blocked in some viewers)
+    const b = $('#clearBtn');
+    if (!armed){ b.textContent = 'Click again to delete everything'; say('This deletes all statistics in this browser and cannot be undone. Export a backup first if you might want them.'); armed = setTimeout(() => { armed = null; b.textContent = 'Clear statistics'; say(''); }, 5000); return; }
+    clearTimeout(armed); armed = null;
+    localStorage.removeItem(STATS_KEY); DATA = load(); fillPeriods(); render(); say('Statistics cleared.');
+  };
+}
+function fillPeriods(){
+  const sel = $('#period'), prev = sel.value, months = [...new Set(DATA.st.picks.map(pk => pk.day.slice(0, 7)))].sort().reverse();
+  const now = new Date(), cur = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  if (!months.includes(cur)) months.unshift(cur);
+  sel.innerHTML = months.map(m => `<option value="${m}">${monthName(m)}</option>`).join('') + '<option value="all">All time</option>';
+  const q = new URLSearchParams(location.search).get('month');
+  sel.value = [prev, q].find(v => v && [...sel.options].some(o => o.value === v)) || (DATA.st.picks.some(pk => pk.day.startsWith(cur)) ? cur : (months[1] || cur));
+}
+$('#period').onchange = render;
+window.addEventListener('storage', e => { if (e.key === STATS_KEY || e.key === LIST_KEY){ DATA = load(); fillPeriods(); render(); } });
+fillPeriods(); render();
+</script>
+</body>
+</html>
