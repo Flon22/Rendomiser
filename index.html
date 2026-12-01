@@ -1352,32 +1352,19 @@ function pinTable(n, aspect, rnd){
     if (both || side < 0) seg(fx(x0), fy(y0), fx(x1), fy(y0 + dy), { type: 'sling', kick: 380, e: 0.6, id: 'slL' });
     if (both || side > 0){ const y2 = both ? y0 : rng(0.18, 0.5); seg(fx(1 - x0), fy(y2), fx(1 - x1), fy(y2 + dy), { type: 'sling', kick: 380, e: 0.6, id: 'slR' }); }
   }
-  // flippers on about half the tables: a pair with guide rails feeding them, or one or two on their own
-  const fMode = rnd(), flips = [];
-  if (fMode < 0.5){
-    const fh = Math.min(95, (laneX - L) * 0.095) * rng(0.85, 1.1), rest = rng(0.42, 0.55), up = -rng(0.38, 0.5), cyc = rng(1.4, 2.4), ph = rng(0, 2);
+  // flippers on a bit under half the tables: usually one on its own, now and then two well apart. Never a pair side by
+  // side (that shields the bins under it), and kept up the table so a flicked ball has room to scatter before the bins.
+  const flips = [];
+  if (rnd() < 0.45){
+    const fh = Math.min(95, (laneX - L) * 0.095) * rng(0.85, 1.1), rest = rng(0.42, 0.55), up = -rng(0.38, 0.5);
     const free = (x, y, extra) => circles.every(c => Math.hypot(c.x - x, c.y - y) > c.r + fh + extra) && spinners.every(p2 => Math.hypot(p2.x - x, p2.y - y) > p2.h + fh + extra)
-      && segs.filter(g => g.type === 'sling').every(g => distSeg(x, y, g) > fh + extra) && flips.every(f2 => Math.hypot(f2.x - x, f2.y - y) > f2.h + fh + extra);
-    if (fMode < 0.3){
-      const gap = Math.max(3.4 * ballR, 34), half = gap / 2 + fh * Math.cos(rest);
-      for (let t = 0; t < 200; t++){
-        const cx = fx(rng(0.25, 0.75)), y = fy(rng(0.6, 0.86));
-        if (cx - half - 60 < L + 10 || cx + half + 60 > laneX - 10) continue;
-        if (!free(cx - half, y, 8) || !free(cx + half, y, 8)) continue;
-        const twin = rnd() < 0.6; // both flip together, or alternate
-        flips.push({ kind: 'flip', x: cx - half, y, h: fh, side: 1, rest, up, cyc, ph, t0: 8, t1: 4, id: 'fL' },
-                   { kind: 'flip', x: cx + half, y, h: fh, side: -1, rest, up, cyc, ph: twin ? ph : ph + cyc / 2, t0: 8, t1: 4, id: 'fR' });
-        seg(cx - half - 55, y - 48, cx - half - 5, y - 9, { type: 'guide', e: 0.3 });
-        seg(cx + half + 55, y - 48, cx + half + 5, y - 9, { type: 'guide', e: 0.3 });
-        break;
-      }
-    } else {
-      const want = rnd() < 0.5 ? 1 : 2;
-      for (let t = 0; t < 300 && flips.length < want; t++){
-        const x = fx(rng(0.12, 0.88)), y = fy(rng(0.3, 0.84)), side = sgn(), tipX = x + side * fh;
-        if (tipX < L + 20 || tipX > laneX - 20 || !free(x, y, 12)) continue;
-        flips.push({ kind: 'flip', x, y, h: fh, side, rest, up, cyc: rng(1.4, 2.4), ph: rng(0, 2), t0: 8, t1: 4, id: 'f' + flips.length });
-      }
+      && segs.filter(g => g.type === 'sling').every(g => distSeg(x, y, g) > fh + extra);
+    const want = rnd() < 0.75 ? 1 : 2;
+    for (let t = 0; t < 300 && flips.length < want; t++){
+      const x = fx(rng(0.12, 0.88)), y = fy(rng(0.25, 0.68)), side = sgn(), tipX = x + side * fh;
+      if (tipX < L + 20 || tipX > laneX - 20 || !free(x, y, 12)) continue;
+      if (flips.some(f2 => Math.abs((f2.x + f2.side * fh / 2) - (x + side * fh / 2)) < (laneX - L) * 0.35)) continue; // well apart
+      flips.push({ kind: 'flip', touch: true, x, y, h: fh, side, rest, up, cd: FLIP_CYCLE + rng(0.05, 0.4), t0: 8, t1: 4, id: 'f' + flips.length });
     }
   }
   spinners.push(...flips);
@@ -1394,7 +1381,7 @@ function pinTable(n, aspect, rnd){
     for (let x = L + ((shift + row * skew * sx) % sx) + 10; x < laneX - 22; x += sx){
       const clear = circles.every(c => Math.hypot(x - c.x, y - c.y) > c.r + 36)
         && spinners.every(s => Math.hypot(x - s.x, y - s.y) > s.h + 28)
-        && segs.filter(s => s.type === 'sling' || s.type === 'guide').every(s => distSeg(x, y, s) > 32);
+        && segs.filter(s => s.type === 'sling').every(s => distSeg(x, y, s) > 32);
       if (clear) circles.push({ x, y, r: pegR, e: 0.55, kick: 0, type: 'peg', id: 'g' + circles.length });
     }
   }
@@ -1412,8 +1399,12 @@ function pinLaunchState(tb, rnd){
   const g = 1500;
   return { x: (tb.laneX + tb.Rw) / 2, y: tb.plungerY - tb.ballR - 0.5, vx: 0, vy: -Math.sqrt(2 * g * (tb.plungerY - tb.top)) * (1.03 + rnd() * 0.3), t0: 0, gateOn: false };
 }
+// touch flippers: point each one at a firing record (a Map of id -> times), e.g. the throw that's about to be drawn
+function pinFires(tb, fires){ for (const s of tb.spinners) if (s.touch) s.fires = fires ? fires.get(s.id) : null; }
 function simPinballFrom(tb, rnd, st, opt){
   const g = 1500, dt = 1 / 480, r = tb.ballR;
+  const fires = new Map(); for (const s of tb.spinners) if (s.touch) fires.set(s.id, st.fires && st.fires.get(s.id) ? st.fires.get(s.id).slice() : []);
+  pinFires(tb, fires);
   let { x, y, vx, vy, gateOn } = st;
   let gateFrame = gateOn ? 0 : -1, t = st.t0, calm = 0, stuck = 0, landed = -1;
   const frames = [], events = [], lastHit = {};
@@ -1432,7 +1423,7 @@ function simPinballFrom(tb, rnd, st, opt){
     if (step % 8 === 0){
       frames.push([x, y]);
       if (opt && opt.checkpoint && gateOn)
-        return { frames, events, gateFrame, state: { x, y, vx, vy, t0: t, gateOn: true } };
+        return { frames, events, gateFrame, fires, state: { x, y, vx, vy, t0: t, gateOn: true, fires } };
     }
     vy += g * dt; x += vx * dt; y += vy * dt;
     if (!gateOn && x < tb.laneX - r - 2){ gateOn = true; gateFrame = frames.length; }
@@ -1446,6 +1437,7 @@ function simPinballFrom(tb, rnd, st, opt){
     }
     for (const s of tb.spinners){
       const [x1, y1, x2, y2] = moverEnds(s, t), [qx, qy] = closestOnSeg(x, y, x1, y1, x2, y2), dx = x - qx, dy = y - qy, d = Math.hypot(dx, dy), m = r + armThick(s, qx, qy, 3);
+      if (s.touch && d < m + 2 && t - flipLast(s, t) >= s.cd && Math.hypot(qx - s.x, qy - s.y) > s.h * 0.35){ s.fires.push(t); hit(s.id, 'flipper', 400); } // touched: fire
       if (d < m && d > 1e-6){ const fl = s.kind === 'flip', [svx, svy] = moverVel(s, qx, qy, t); resolve(dx / d, dy / d, m - d, fl ? 0.5 : 0.7, 0, svx, svy, s.id, fl ? 'flipper' : 'spinner'); }
     }
     const sp = Math.hypot(vx, vy);
@@ -1456,7 +1448,7 @@ function simPinballFrom(tb, rnd, st, opt){
   }
   if (landed < 0) return null;
   frames.push([x, y]);
-  return { frames, events, landed, gateFrame };
+  return { frames, events, landed, gateFrame, fires };
 }
 // one variation from the shared start (just after the ball leaves the launch lane): a nudge of up to ~2% in speed and
 // about a degree in direction, too small to see, sends each variation somewhere different
@@ -1603,7 +1595,7 @@ const plinko = {
           tryBranch(prefixes[tries % prefixes.length]);
         }
         const el = performance.now() - t0, p = Math.sin(Math.min(1, el / pullMs) * Math.PI / 2);
-        drawPin(tb, opts, map, { ball: [start[0], start[1] + p * 30], pull: p, score: 0 });
+        pinFires(tb, null); drawPin(tb, opts, map, { ball: [start[0], start[1] + p * 30], pull: p, score: 0 });
         if (el >= pullMs && (cands.length || el > 3000)) res(); else requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
@@ -1637,7 +1629,7 @@ const plinko = {
       const kf = Math.min(PF.length - 1, ms / stepMs), k = Math.floor(kf), bp = lerpXY(PF[k], PF[k + 1], kf - k);
       while (pei < pre.events.length && pre.events[pei][0] <= k){ ballNow = bp; playEvent(pre.events[pei++]); }
       trail.push(bp); if (trail.length > 12) trail.shift();
-      drawPin(tb, opts, map, { ball: bp, trail, frame: kf, flash, score: score2, gateOn: pre.gateFrame >= 0 && k >= pre.gateFrame });
+      pinFires(tb, pre.fires); drawPin(tb, opts, map, { ball: bp, trail, frame: kf, flash, score: score2, gateOn: pre.gateFrame >= 0 && k >= pre.gateFrame });
     });
     // 3) pick the best variation from this launch and play it on
     const mine = cands.filter(c => c.pre === pre).sort((a, b) => b.sc - a.sc);
@@ -1646,7 +1638,7 @@ const plinko = {
       const mk = (c, hit) => { const F2 = c.pre.frames.concat(c.b.frames.slice(1)), gf = c.pre.gateFrame;
         return { label: hit ? 'Lands on the winner' : `Lands on ${opts[map[c.b.landed]].name || 'bin ' + (c.b.landed + 1)}`, score: c.sc, chosen: c.b === br, len: F2.length,
           details: `${hit ? 'Reaches the winner\u2019s bin' : 'Misses the winner\u2019s bin (not eligible)'} \u00b7 name-switch score ${c.sc.toFixed(1)} (switches near the bins count most) \u00b7 ${(F2.length / 60).toFixed(1)}s`,
-          draw: k => { const kk = Math.min(F2.length - 1, k); drawPin(tb, opts, map, { ball: F2[kk], trail: [], frame: kk, flash: {}, score: 0, gateOn: gf >= 0 && kk >= gf, win: kk >= F2.length - 1 ? c.b.landed : -1 }); } }; };
+          draw: k => { const kk = Math.min(F2.length - 1, k); pinFires(tb, c.b.fires); drawPin(tb, opts, map, { ball: F2[kk], trail: [], frame: kk, flash: {}, score: 0, gateOn: gf >= 0 && kk >= gf, win: kk >= F2.length - 1 ? c.b.landed : -1 }); } }; };
       const hits = cands.slice().sort((a2, b2) => b2.sc - a2.sc).slice(0, 18).map(c => mk(c, true)), misses = dbgOthers.slice(0, 6).map(c => mk(c, false));
       debugSet({ game: 'Pinball', note: `${tries} throws tried; ${cands.length} reached the winner\u2019s bin. The one that switches between names most, especially low down near the bins, is played. Showing the best ${hits.length} that reached the bin and ${misses.length} that missed.`, cands: hits.concat(misses) });
     }
@@ -1664,11 +1656,11 @@ const plinko = {
       const kf = Math.min(F.length - 1, off + ms / stepMs), k = Math.floor(kf), bp = lerpXY(F[k], F[k + 1], kf - k);
       while (ei < evs.length && evs[ei][0] <= k){ ballNow = bp; playEvent(evs[ei++]); }
       trail.push(bp); if (trail.length > 12) trail.shift();
-      drawPin(tb, opts, map, { ball: bp, trail, frame: kf, flash, score: score2, gateOn: true, nudge: Math.max(0, 1 - (k - nudgeAt) / 45) });
+      pinFires(tb, br.fires); drawPin(tb, opts, map, { ball: bp, trail, frame: kf, flash, score: score2, gateOn: true, nudge: Math.max(0, 1 - (k - nudgeAt) / 45) });
     });
     Sound.thunk();
     const last = F[F.length - 1], finalScore = score2, landedBin = br.landed;
-    still = () => drawPin(tb, opts, map, { ball: last, frame: F.length, score: finalScore, gateOn: true, win: landedBin });
+    const brFires = br.fires; still = () => { pinFires(tb, brFires); drawPin(tb, opts, map, { ball: last, frame: F.length, score: finalScore, gateOn: true, win: landedBin }); };
     still();
     gameResult = { score: finalScore };
   }
