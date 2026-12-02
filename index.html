@@ -1662,7 +1662,8 @@ const plinko = {
     const last = F[F.length - 1], finalScore = score2, landedBin = br.landed;
     const brFires = br.fires; still = () => { pinFires(tb, brFires); drawPin(tb, opts, map, { ball: last, frame: F.length, score: finalScore, gateOn: true, win: landedBin }); };
     still();
-    gameResult = { score: finalScore };
+    const hits = {}; [...pre.events.slice(0, 1e9), ...br.events].forEach(e => { const k2 = e[1]; if (PIN_POINTS[k2]) hits[k2] = (hits[k2] || 0) + 1; });
+    gameResult = { score: finalScore, hits };
   }
 };
 
@@ -1903,7 +1904,8 @@ const race = {
     { // finishing order: first to cross the line, then the rest by how far they got
       const cross = opts.map(() => Infinity);
       for (let ms = 0; ms <= T + POST; ms += 1000 / 60){ const p = progAt(ms); for (let i = 0; i < n; i++) if (cross[i] === Infinity && p[i] >= 1) cross[i] = ms; }
-      gameResult = { order: [...opts.keys()].sort((a, b) => (cross[a] - cross[b]) || (finalProg[b] - finalProg[a])) };
+      const clips = {}, refusals = {}; best.ev.forEach((list, i) => { const c = list.filter(x => x.type === 'clip').length, r2 = list.filter(x => x.type === 'refuse').length; if (c) clips[i] = c; if (r2) refusals[i] = r2; });
+      gameResult = { order: [...opts.keys()].sort((a, b) => (cross[a] - cross[b]) || (finalProg[b] - finalProg[a])), horse: { fences: best.fences.length, clips, refusals } };
     }
     const endJ = { fences: best.fences, ev: best.ev, ms: T + POST };
     still = () => drawRace(opts, finalProg, [], w, { label: lbl, line: true, jumps: endJ }); still();
@@ -1948,7 +1950,7 @@ function collideStatic(M, i, env, t, hit){
   }
   if (env.spinners) for (const s of env.spinners){
     const [x1, y1, x2, y2] = moverEnds(s, t), [qx, qy] = closestOnSeg(M.x[i], M.y[i], x1, y1, x2, y2), dx = M.x[i] - qx, dy = M.y[i] - qy, d = Math.hypot(dx, dy), m = r + armThick(s, qx, qy, 4);
-    if (s.touch && s.fires && d < m + 2 && t - flipLast(s, t) >= s.cd && Math.hypot(qx - s.x, qy - s.y) > s.h * 0.35){ s.fires.push(t); if (hit) hit(s.id, 'flipper', 400); } // touched: fire
+    if (s.touch && s.fires && d < m + 2 && t - flipLast(s, t) >= s.cd && Math.hypot(qx - s.x, qy - s.y) > s.h * 0.35){ s.fires.push(t); if (hit) hit(s.id, 'flipfire', i); } // touched: fire (and note which marble did it)
     if (d < m && d > 1e-6){ const fl = s.kind === 'flip', [svx, svy] = moverVel(s, qx, qy, t); const v = bounceM(M, i, dx / d, dy / d, m - d, fl ? 0.45 : 0.6, 0, svx, svy, 0.99); if (hit && v > 150) hit(s.id, fl ? 'flipper' : 'spinner', v); }
   }
 }
@@ -2062,6 +2064,7 @@ function raceTrackBuild(n, rnd){
       for (let i = 1; i < k; i++){ const dx = xs[i]; seg(dx - 22, y + 14, dx, y, { e: 0.3 }); seg(dx, y, dx + 22, y + 14, { e: 0.3 }); seg(dx, y, dx, y + Hl, { e: 0.3, fr: 0.999 }); }
       const pool = Object.keys(LANE); for (let i = pool.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
       for (let i = 0; i < k; i++) LANE[pool[i]](xs[i] + (i ? 4 : 0), xs[i + 1] - (i < k - 1 ? 4 : 0), y + 40, y + Hl - 30);
+      lanesInfo.push({ y0: y, y1: y + Hl, xs: xs.slice(), kinds: pool.slice(0, k) });
       y += Hl + 40;
     },
     zig(){
@@ -2166,6 +2169,7 @@ function raceTrackBuild(n, rnd){
       y += 20;
     }
   };
+  const lanesInfo = [];
   funnel(rng(150, 180), rng(350, 650), false);
   const keys = Object.keys(S); for (let i = keys.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
   let order = keys.slice(0, rnd() < 0.3 ? 4 : 3);
@@ -2178,7 +2182,28 @@ function raceTrackBuild(n, rnd){
   seg(L, -400, L, floorY + 10); seg(R, -400, R, floorY + 10);
   seg(L, -400, R, -400);
   const CS = 60, env = { segs, circles, spinners, CS, grid: buildGrid(segs, circles, r + 2, CS) };
-  return { n, r, WD, L, R, gateY, finishY, floorY, H: floorY + 20, spawn, env, order };
+  return { n, r, WD, L, R, gateY, finishY, floorY, H: floorY + 20, spawn, env, order, lanes: lanesInfo };
+}
+// for the stats: the course's sections, how often flippers flicked each marble, and which lane each marble took
+// (and whether the winner's lane was the slowest one, on average, of those used)
+function marbleDetails(tr, sim, lab){
+  const out = { sections: tr.order.slice(), flips: {}, lanes: [] };
+  for (const e of sim.events) if (e[1] === 'flipfire'){ const p = lab[e[3]]; out.flips[p] = (out.flips[p] || 0) + 1; }
+  const F = sim.frames, n = tr.n;
+  for (const ln of tr.lanes || []){
+    const lane = {}, time = {}, ym = (ln.y0 + ln.y1) / 2;
+    for (let m = 0; m < n; m++){
+      let a = -1, b = -1;
+      for (let k = 0; k < F.length; k++){ const y = F[k][m * 3 + 1]; if (a < 0 && y > ln.y0) a = k; if (y > ym && lane[m] == null) lane[m] = ln.xs.filter((x, i) => i > 0 && i < ln.xs.length - 1 && F[k][m * 3] > x).length; if (y > ln.y1){ b = k; break; } }
+      if (a >= 0 && b > a) time[m] = (b - a) / 60;
+    }
+    const avg = ln.kinds.map((_, li) => { const ts = Object.keys(time).filter(m => lane[m] === li).map(m => time[m]); return ts.length ? ts.reduce((p, q) => p + q, 0) / ts.length : null; });
+    const used = avg.filter(v => v != null), wl = lane[sim.winner];
+    const slowest = used.length >= 2 && wl != null && avg[wl] === Math.max(...used);
+    const byPerson = {}; Object.keys(lane).forEach(m => { byPerson[lab[m]] = lane[m]; });
+    out.lanes.push({ kinds: ln.kinds, lane: byPerson, winnerLane: wl ?? null, winnerSlowest: slowest });
+  }
+  return out;
 }
 function useFires(tr, sm){ for (const s of tr.env.spinners) if (s.touch) s.fires = sm && sm.fires ? sm.fires.get(s.id) : null; }
 function* simRaceSteps(tr, rnd, maxT){
@@ -2188,7 +2213,7 @@ function* simRaceSteps(tr, rnd, maxT){
   order.forEach((i, k) => { M.x[i] = tr.spawn[k][0]; M.y[i] = tr.spawn[k][1]; M.vx[i] = (rnd() - 0.5) * 40; });
   const frames = [], events = [], finish = new Array(n).fill(-1), fin = [], still = new Float64Array(n), lastHit = {};
   let t = 0, winFrame = -1, clicks = 0;
-  const hit = (id, kind, v) => { if (t - (lastHit[id] ?? -9) < 0.1) return; lastHit[id] = t; events.push([frames.length, kind, id, v || 0]); };
+  const hit = (id, kind, v) => { if (kind !== 'flipfire' && t - (lastHit[id] ?? -9) < 0.1) return; lastHit[id] = t; events.push([frames.length, kind, id, v || 0]); };
   for (let step = 0; step < (maxT || 80) * 240; step++){
     t = step * dt;
     for (let i = 0; i < n; i++){
@@ -2267,8 +2292,10 @@ function simBattle(n, rnd, lay){
   let t = 0, alive = n, endFrame = -1, clicks = 0, winner = n === 1 ? 0 : -1;
   if (n === 1) endFrame = 0;
   const hit = (id, kind) => { if (t - (lastHit[id] ?? -9) < 0.1) return; lastHit[id] = t; events.push([frames.length, kind, id]); };
+  const lastTouch = [], koBy = []; // koBy[i]: the top that knocked i out of the ring (its last clash within 1.5 s)
   const clash = (vn, i, j, nx, ny) => {
     if (!M.live[i] || !M.live[j]) return;
+    lastTouch[i] = [j, t]; lastTouch[j] = [i, t];
     const opp = dirs[i] !== dirs[j] ? 1.25 : 1, extra = BEY.knock * sc * 0.5 * (S[i] * P[i].str + S[j] * P[j].str) * opp * Math.min(1, 0.35 + vn / (200 * sc));
     const mi = P[i].mass, mj = P[j].mass, ki = 2 * mj / (mi + mj), kj = 2 * mi / (mi + mj);
     M.vx[i] -= nx * extra * ki; M.vy[i] -= ny * extra * ki; M.vx[j] += nx * extra * kj; M.vy[j] += ny * extra * kj;
@@ -2339,6 +2366,7 @@ function simBattle(n, rnd, lay){
         }
         gone.forEach(([i, kind]) => {
           M.live[i] = 0; out[i] = frames.length; outKind[i] = kind; outOrder.push(i); alive--; events.push([frames.length, 'out', i, kind]);
+          if (kind === 'ring' && lastTouch[i] && t - lastTouch[i][1] < 1.5) koBy[i] = lastTouch[i][0];
           if (kind === 'spin'){ M.vx[i] = 0; M.vy[i] = 0; } else { const d = Math.hypot(M.x[i], M.y[i]) || 1; M.vx[i] += M.x[i] / d * 80; M.vy[i] += M.y[i] / d * 80; }
         });
         if (alive === 1){ winner = [...Array(n).keys()].find(i => M.live[i]); endFrame = frames.length; events.push([frames.length, 'win', winner]); }
@@ -2352,7 +2380,7 @@ function simBattle(n, rnd, lay){
     if (endFrame >= 0 && frames.length > endFrame + 100) break;
   }
   if (winner < 0) return null;
-  return { frames, spins, events, winner, out, outKind, outOrder, r, R0, Rad, bumpers, endFrame, types };
+  return { frames, spins, events, winner, out, outKind, outOrder, r, R0, Rad, bumpers, endFrame, types, koBy };
 }
 
 /* ---------- 7c. marbles: drawing + playback ---------- */
@@ -2600,7 +2628,7 @@ const marbleRace = {
         if (kind === 'peg'){ if (ms - lastPeg > 25){ lastPeg = ms; Sound.peg(v); } continue; }
         if (kind === 'bumper'){ flash[id] = fr; Sound.bumper(); }
         else if (kind === 'spinner'){ flash[id] = fr; Sound.tick(); if (WINTER){ snowArmHit('sp' + id); snowArmHit('sp' + id + 't'); } }
-        else if (kind === 'flipper'){ flash[id] = fr; Sound.flip(); if (WINTER) snowArmHit('sp' + id); }
+        else if (kind === 'flipper' || kind === 'flipfire'){ flash[id] = fr; Sound.flip(); if (WINTER) snowArmHit('sp' + id); }
         else if (kind === 'tramp'){ flash[id] = fr; Sound.sling(); }
         else if (kind === 'click'){ if (ms - lastClick > 60){ lastClick = ms; Sound.clack(clamp(id / 6, 0.15, 0.5)); } }
         else if (kind === 'finish') Sound.bell();
@@ -2614,7 +2642,8 @@ const marbleRace = {
     });
     } finally {}
     const kLast = F.length - 1, camFinal = camY;
-    { const fin = F[kLast]; gameResult = { order: [...Array(n).keys()].sort((a, b) => ((finishFrames[a] < 0 ? 1e9 : finishFrames[a]) - (finishFrames[b] < 0 ? 1e9 : finishFrames[b])) || (fin[b * 3 + 1] - fin[a * 3 + 1])).map(m => lab[m]) }; }
+    { const fin = F[kLast]; gameResult = { order: [...Array(n).keys()].sort((a, b) => ((finishFrames[a] < 0 ? 1e9 : finishFrames[a]) - (finishFrames[b] < 0 ? 1e9 : finishFrames[b])) || (fin[b * 3 + 1] - fin[a * 3 + 1])).map(m => lab[m]) };
+      try { gameResult.marble = marbleDetails(tr, sim, lab); } catch (e) {} }
     still = () => drawRaceScene(tr, opts, lab, F, kLast, clamp(tr.finishY - (H / (W / tr.WD)) * 0.55, 0, Math.max(0, tr.H - H / (W / tr.WD))), {}, finishFrames, sim.winner);
     still();
   }
@@ -2768,7 +2797,8 @@ const marbleBattle = {
     const kLast = F.length - 1;
     still = () => frame(kLast, { win: sim.winner }); still();
     { const outs = {}; sim.outOrder.forEach(m => { outs[lab[m]] = sim.outKind[m] === 'spin' ? 'spin' : 'ring'; });
-      gameResult = { order: [lab[sim.winner], ...sim.outOrder.slice().reverse().map(m => lab[m])], outs }; }
+      const ko = {}; (sim.koBy || []).forEach((by, m) => { if (by != null) (ko[lab[by]] = ko[lab[by]] || []).push(lab[m]); });
+      gameResult = { order: [lab[sim.winner], ...sim.outOrder.slice().reverse().map(m => lab[m])], outs, ko }; }
     return { w, via: 'Last top spinning' };
   }
 };
@@ -2875,6 +2905,101 @@ function showRules(text){
   el.textContent = text; el.classList.add('show');
   rulesTimer = setTimeout(() => el.classList.remove('show'), 4800);
 }
+/*ACH-START*/
+// ---- achievements: one-off awards worked out from the stats each time (nothing extra is stored), so rules can be
+// tweaked later and apply back over the whole history. Shared, word for word, by the app, /statistics and /wrapped.
+const ACH = (() => {
+  const GAMES = { wheel: 'Wheel', plinko: 'Pinball', race: 'Horse race', marbles: 'Marble race', battle: 'Spinning tops' };
+  const LIVE_KEY = 'rendomiser-ach-live';
+  const WIZARD = 5000; // a pinball score this high is roughly a 1-in-15 game
+  // Each rule gets the prepared history and calls award(person, time, detail) for every time it's met; only the first counts.
+  const LIST = [
+    { key: 'early-bird', icon: '🐦', name: 'Early Bird', desc: 'Picked first three standups running',
+      test: (h, award) => streaks(h, (sess, id) => sess.first === id, 3, award, 'first') },
+    { key: 'closer', icon: '🎬', name: 'Closer', desc: 'Picked last three standups running',
+      test: (h, award) => streaks(h, (sess, id) => sess.picks.length >= 2 && sess.last === id, 3, award, 'last') },
+    { key: 'groundhog', icon: '🔁', name: 'Groundhog Day', desc: 'Picked in the same position three standups running',
+      test: (h, award) => {
+        for (const id of h.ids){ let run = 0, pos = null;
+          for (const sess of h.sessions){ const p = sess.picks.find(x => x.w === id); if (!p){ if (sess.field.has(id)){ run = 0; pos = null; } continue; }
+            if (p.pos === pos) run++; else { run = 1; pos = p.pos; }
+            if (run >= 3) award(id, p.t, `#${pos} three times in a row`); } } } },
+    { key: 'untouchable', icon: '🛡️', name: 'Untouchable', desc: 'Never picked first in a whole month (of at least 10 standups)',
+      test: (h, award) => {
+        const months = {}; h.sessions.forEach(sess => { (months[sess.day.slice(0, 7)] = months[sess.day.slice(0, 7)] || []).push(sess); });
+        const nowM = h.nowMonth;
+        Object.entries(months).forEach(([m, list]) => { if (m >= nowM) return; // only months that have finished
+          for (const id of h.ids){ const inIt = list.filter(sess => sess.field.has(id)); if (inIt.length < 10) continue;
+            if (!inIt.some(sess => sess.first === id)) award(id, inIt[inIt.length - 1].end, `${monthName(m)}: ${inIt.length} standups, never first`); } }); } },
+    { key: 'last-standing', icon: '🧍', name: 'Last One Standing', desc: 'Left in the draw after everyone else had gone',
+      test: (h, award) => h.sessions.forEach(sess => { const p = sess.picks[sess.picks.length - 1]; if (sess.picks.length >= 3 && p.field.length === 1) award(p.w, p.t, `after ${sess.picks.length - 1} others`); }) },
+    { key: 'pinball-wizard', icon: '🧙', name: 'Pinball Wizard', desc: `Scored ${WIZARD.toLocaleString('en-GB')} or more at pinball`,
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'plinko' && p.score >= WIZARD) award(p.w, p.t, `${p.score.toLocaleString('en-GB')} points`); }) },
+    { key: 'high-score', icon: '👑', name: 'High Score', desc: 'Set a new all-time pinball record',
+      test: (h, award) => { let best = -1, games = 0;
+        h.picks.forEach(p => { if (p.game !== 'plinko' || typeof p.score !== 'number') return; games++;
+          if (p.score > best){ if (games > 3) award(p.w, p.t, `${p.score.toLocaleString('en-GB')} points`); best = p.score; } }); } },
+    { key: 'clear-round', icon: '🐎', name: 'Clear Round', desc: 'Won the horse race without touching a fence',
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'race' && p.horse && p.horse.fences > 0 && !p.horse.clips[p.w] && !p.horse.refusals[p.w]) award(p.w, p.t, `${p.horse.fences} fence${p.horse.fences > 1 ? 's' : ''}, all clear`); }) },
+    { key: 'steeplechaser', icon: '🏇', name: 'Steeplechaser', desc: 'Won a horse race over four fences',
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'race' && p.horse && p.horse.fences >= 4) award(p.w, p.t, ''); }) },
+    { key: 'flipped-out', icon: '🪀', name: 'Flipped Out', desc: 'Flicked by flippers three or more times in one marble race',
+      test: (h, award) => h.picks.forEach(p => { if (p.marble) Object.entries(p.marble.flips || {}).forEach(([id, c]) => { if (c >= 3) award(id, p.t, `${c} flicks`); }); }) },
+    { key: 'scenic-route', icon: '🗺️', name: 'Scenic Route', desc: 'Won a marble race through the slowest lane',
+      test: (h, award) => h.picks.forEach(p => { if (p.marble && (p.marble.lanes || []).some(l => l.winnerSlowest)) award(p.w, p.t, ''); }) },
+    { key: 'wrecking-ball', icon: '💥', name: 'Wrecking Ball', desc: 'Knocked three or more tops out of the ring in one battle',
+      test: (h, award) => h.picks.forEach(p => { if (p.ko) Object.entries(p.ko).forEach(([id, list]) => { if (list.length >= 3) award(id, p.t, `${list.length} knocked out`); }); }) },
+    { key: 'full-house', icon: '🎰', name: 'Full House', desc: 'Picked on every game',
+      test: (h, award) => { const seen = {}; h.picks.forEach(p => { const s = seen[p.w] = seen[p.w] || new Set(); if (s.has(p.game)) return; s.add(p.game);
+        if (Object.keys(GAMES).every(g => s.has(g))) award(p.w, p.t, ''); }); } },
+    { key: 'first-snow', icon: '❄️', name: 'First Snow', desc: 'Picked first on the first snowy standup of the winter',
+      test: (h, award) => { const seasons = new Set(); h.sessions.forEach(sess => { const p = sess.picks[0]; if (!p.winter) return;
+        const d = new Date(p.t), season = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); if (seasons.has(season)) return; seasons.add(season);
+        award(p.w, p.t, ''); }); } },
+    { key: 'fashionably-late', icon: '⏰', name: 'Fashionably Late', desc: 'Added to the draw after the standup had started',
+      test: (h, award) => h.sessions.forEach(sess => { const seen = new Set(); sess.picks.forEach(p => (p.late || []).forEach(id => { if (!seen.has(id)){ seen.add(id); award(id, p.t, ''); } })); }) }
+  ];
+  const byKey = Object.fromEntries(LIST.map(a => [a.key, a]));
+  function monthName(m){ const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
+  // a run of standups (in order) where test(session, person) holds; standups the person wasn't in don't break it
+  function streaks(h, test, len, award, what){
+    for (const id of h.ids){ let run = 0;
+      for (const sess of h.sessions){ if (!sess.field.has(id)) continue; if (test(sess, id)){ run++; if (run >= len) award(id, sess.end, `${what} ${run} in a row`); } else run = 0; } }
+  }
+  function prepare(st){
+    const picks = (st.picks || []).slice().sort((a, b) => a.t - b.t), by = new Map();
+    picks.forEach(p => { if (!by.has(p.s)) by.set(p.s, []); by.get(p.s).push(p); });
+    const sessions = [...by.values()].map(list => { list.sort((a, b) => a.pos - b.pos || a.t - b.t); const field = new Set(); list.forEach(p => (p.field || []).forEach(id => field.add(id)));
+      return { picks: list, day: list[0].day, start: list[0].t, end: list[list.length - 1].t, first: list[0].w, last: list[list.length - 1].w, field }; }).sort((a, b) => a.start - b.start);
+    const ids = new Set(); picks.forEach(p => { ids.add(p.w); (p.field || []).forEach(id => ids.add(id)); });
+    const now = new Date();
+    return { picks, sessions, ids: [...ids], nowMonth: now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') };
+  }
+  // every achievement earned: [{ key, id (person), t (when), detail }], the first time each person met each rule
+  function compute(st){
+    const h = prepare(st), got = new Map();
+    for (const a of LIST){ try { a.test(h, (id, t, detail) => { const k = a.key + '|' + id, prev = got.get(k); if (!prev || t < prev.t) got.set(k, { key: a.key, id, t, detail }); }); } catch (e) { console.warn('achievement', a.key, e); } }
+    return [...got.values()].sort((a, b) => a.t - b.t);
+  }
+  const earnedKeys = st => new Set(compute(st).map(e => e.key + '|' + e.id));
+  let live = false; try { live = localStorage.getItem(LIVE_KEY) === '1'; } catch (e) {}
+  function setLive(on){ live = !!on; try { if (on) localStorage.setItem(LIVE_KEY, '1'); else localStorage.removeItem(LIVE_KEY); } catch (e) {} }
+  // pop-ups for newly earned ones (only when switched on)
+  function toastNew(before, after, st){
+    const fresh = [...after].filter(k => !before.has(k)); if (!fresh.length) return;
+    let box = document.getElementById('achToasts');
+    if (!box){ box = document.createElement('div'); box.id = 'achToasts'; box.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none'; document.body.appendChild(box); }
+    fresh.forEach((k, i) => { const [key, id] = k.split('|'), a = byKey[key], who = (st.people[id] && st.people[id].name) || 'Someone';
+      const el = document.createElement('div'); el.style.cssText = 'background:#16181B;color:#fff;border:2px solid #F26B1D;border-radius:12px;padding:10px 16px;font:600 16px/1.3 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transform:translateY(12px);transition:opacity .35s,transform .35s';
+      el.textContent = `🏆 ${who} earned ${a.icon} ${a.name}`;
+      setTimeout(() => { box.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 1; el.style.transform = 'none'; }); }, i * 900);
+      setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, 5200 + i * 900); });
+  }
+  return { LIST, byKey, GAMES, compute, earnedKeys, prepare, toastNew, live: () => live, setLive, LIVE_KEY, monthName };
+})();
+/*ACH-END*/
+// hidden switch for achievement pop-ups: visit the app once with ?achievements=on (or =off); the address is then tidied
+try { const q = new URLSearchParams(location.search).get('achievements'); if (q === 'on' || q === 'off'){ ACH.setLive(q === 'on'); history.replaceState(null, '', location.pathname + location.hash); } } catch (e) {}
 /* ---------- statistics: every confirmed pick, kept in this browser (shown on the hidden /statistics page) ---------- */
 // Stored separately from the list, under its own key. Each pick: when, which standup and position, the game, who was in,
 // who was picked, and the full result where the game has one (finishing order, knockouts, pinball score).
@@ -2894,7 +3019,17 @@ function recordPick(cur){
     if (Array.isArray(r.order) && r.order.length === ids.length) pick.order = r.order.map(i => ids[i]);
     if (r.outs){ pick.outs = {}; Object.keys(r.outs).forEach(i => { pick.outs[ids[i]] = r.outs[i]; }); }
     if (typeof r.score === 'number') pick.score = r.score;
+    if (r.hits) pick.hits = r.hits;
+    if (r.ko) pick.ko = Object.fromEntries(Object.entries(r.ko).map(([a, list]) => [ids[a], list.map(v => ids[v])]));
+    if (r.horse){ const mp = o => Object.fromEntries(Object.entries(o).map(([i, c]) => [ids[i], c])); pick.horse = { fences: r.horse.fences, clips: mp(r.horse.clips), refusals: mp(r.horse.refusals) }; }
+    if (r.marble){ const m = r.marble; pick.marble = { sections: m.sections, flips: Object.fromEntries(Object.entries(m.flips).map(([i, c]) => [ids[i], c])),
+      lanes: m.lanes.map(l => ({ kinds: l.kinds, lane: Object.fromEntries(Object.entries(l.lane).map(([i, c]) => [ids[i], c])), winnerLane: l.winnerLane, winnerSlowest: l.winnerSlowest })) }; }
+    if (state.statSession.late && state.statSession.late.length) pick.late = state.statSession.late.slice();
+    (pick.late || []).forEach(id => { const o = [...state.options, ...state.drawn].find(x => x.id === id); if (o && !st.people[id]) st.people[id] = { name: o.name || '', color: o.color }; });
+    if (WINTER) pick.winter = 1;
+    const before = ACH.live() ? ACH.earnedKeys(st) : null;
     st.picks.push(pick);
+    if (before) setTimeout(() => ACH.toastNew(before, ACH.earnedKeys(st), st), 1200);
     localStorage.setItem(STATS_KEY, JSON.stringify(st));
   } catch (e) { console.warn('stats not saved', e); }
 }
@@ -3054,7 +3189,9 @@ function renderList(){
   applyLocks();
 }
 function restoreAll(){ if (busy) return; state.statSession = null; state.options.push(...state.drawn); state.drawn = []; save(); renderList(); updateUI(); refreshStage(); }
-function addOptions(list){ if (busy) { hint('Wait for this draw to finish before changing the list.'); return false; } state.options.push(...list); save(); renderList(); updateUI(); refreshStage(); return true; }
+function addOptions(list){ if (busy) { hint('Wait for this draw to finish before changing the list.'); return false; } state.options.push(...list);
+  if (state.statSession && state.statSession.day === localDay(new Date()) && state.statSession.n > 0) state.statSession.late = [...(state.statSession.late || []), ...list.map(o => o.id)];
+  save(); renderList(); updateUI(); refreshStage(); return true; }
 
 /* add form */
 let pendingImg = null;
