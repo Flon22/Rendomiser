@@ -88,6 +88,17 @@ td.dim{color:var(--faint)}
 .blank{background:var(--surface);padding:40px 24px;text-align:center}
 .blank h2{font-size:1.4rem}
 .blank p{color:var(--muted);max-width:52ch;margin:8px auto 0}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.ach{background:var(--surface);padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+.ach .big{font-size:1.9rem;line-height:1}
+.ach h3{margin:0;font:800 1rem/1.25 var(--body)}
+.ach .w{display:flex;align-items:center;gap:8px;margin-top:6px;font-weight:700}
+.ach .d{color:var(--muted);font-size:.82rem;margin-top:3px}
+.cab td{text-align:center;font-size:1.15rem}
+.cab td.dim{opacity:.18;filter:grayscale(1)}
+.cab th.ai{text-align:center;font-size:1.1rem;cursor:default;text-transform:none;letter-spacing:0}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--muted);font-size:.88rem}
+.toggle input{width:18px;height:18px;accent-color:var(--brass)}
 .tip{position:fixed;z-index:20;pointer-events:none;background:#000;color:var(--ink);border:1px solid var(--line);padding:6px 9px;font-size:.8rem;max-width:280px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (max-width:640px){ .standup{grid-template-columns:1fr} .period{margin-left:0} }
@@ -111,6 +122,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmt = (n, d = 0) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const monthName = ym => { const [y, m] = ym.split('-'); return MONTHS[+m - 1] + ' ' + y; };
+const localMonth = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
 
 function load(){
@@ -124,6 +136,99 @@ function load(){
 }
 let DATA = load();
 
+/*ACH-START*/
+// ---- achievements: one-off awards worked out from the stats each time (nothing extra is stored), so rules can be
+// tweaked later and apply back over the whole history. Shared, word for word, by the app, /statistics and /wrapped.
+const ACH = (() => {
+  const GAMES = { wheel: 'Wheel', plinko: 'Pinball', race: 'Horse race', marbles: 'Marble race', battle: 'Spinning tops' };
+  const LIVE_KEY = 'rendomiser-ach-live';
+  const WIZARD = 5000; // a pinball score this high is roughly a 1-in-15 game
+  // Each rule gets the prepared history and calls award(person, time, detail) for every time it's met; only the first counts.
+  const LIST = [
+    { key: 'early-bird', icon: '🐦', name: 'Early Bird', desc: 'Picked first three standups running',
+      test: (h, award) => streaks(h, (sess, id) => sess.first === id, 3, award, 'first') },
+    { key: 'closer', icon: '🎬', name: 'Closer', desc: 'Picked last three standups running',
+      test: (h, award) => streaks(h, (sess, id) => sess.picks.length >= 2 && sess.last === id, 3, award, 'last') },
+    { key: 'groundhog', icon: '🔁', name: 'Groundhog Day', desc: 'Picked in the same position three standups running',
+      test: (h, award) => {
+        for (const id of h.ids){ let run = 0, pos = null;
+          for (const sess of h.sessions){ const p = sess.picks.find(x => x.w === id); if (!p){ if (sess.field.has(id)){ run = 0; pos = null; } continue; }
+            if (p.pos === pos) run++; else { run = 1; pos = p.pos; }
+            if (run >= 3) award(id, p.t, `#${pos} three times in a row`); } } } },
+    { key: 'untouchable', icon: '🛡️', name: 'Untouchable', desc: 'Never picked first in a whole month (of at least 10 standups)',
+      test: (h, award) => {
+        const months = {}; h.sessions.forEach(sess => { (months[sess.day.slice(0, 7)] = months[sess.day.slice(0, 7)] || []).push(sess); });
+        const nowM = h.nowMonth;
+        Object.entries(months).forEach(([m, list]) => { if (m >= nowM) return; // only months that have finished
+          for (const id of h.ids){ const inIt = list.filter(sess => sess.field.has(id)); if (inIt.length < 10) continue;
+            if (!inIt.some(sess => sess.first === id)) award(id, inIt[inIt.length - 1].end, `${monthName(m)}: ${inIt.length} standups, never first`); } }); } },
+    { key: 'last-standing', icon: '🧍', name: 'Last One Standing', desc: 'Left in the draw after everyone else had gone',
+      test: (h, award) => h.sessions.forEach(sess => { const p = sess.picks[sess.picks.length - 1]; if (sess.picks.length >= 3 && p.field.length === 1) award(p.w, p.t, `after ${sess.picks.length - 1} others`); }) },
+    { key: 'pinball-wizard', icon: '🧙', name: 'Pinball Wizard', desc: `Scored ${WIZARD.toLocaleString('en-GB')} or more at pinball`,
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'plinko' && p.score >= WIZARD) award(p.w, p.t, `${p.score.toLocaleString('en-GB')} points`); }) },
+    { key: 'high-score', icon: '👑', name: 'High Score', desc: 'Set a new all-time pinball record',
+      test: (h, award) => { let best = -1, games = 0;
+        h.picks.forEach(p => { if (p.game !== 'plinko' || typeof p.score !== 'number') return; games++;
+          if (p.score > best){ if (games > 3) award(p.w, p.t, `${p.score.toLocaleString('en-GB')} points`); best = p.score; } }); } },
+    { key: 'clear-round', icon: '🐎', name: 'Clear Round', desc: 'Won the horse race without touching a fence',
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'race' && p.horse && p.horse.fences > 0 && !p.horse.clips[p.w] && !p.horse.refusals[p.w]) award(p.w, p.t, `${p.horse.fences} fence${p.horse.fences > 1 ? 's' : ''}, all clear`); }) },
+    { key: 'steeplechaser', icon: '🏇', name: 'Steeplechaser', desc: 'Won a horse race over four fences',
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'race' && p.horse && p.horse.fences >= 4) award(p.w, p.t, ''); }) },
+    { key: 'flipped-out', icon: '🪀', name: 'Flipped Out', desc: 'Flicked by flippers three or more times in one marble race',
+      test: (h, award) => h.picks.forEach(p => { if (p.marble) Object.entries(p.marble.flips || {}).forEach(([id, c]) => { if (c >= 3) award(id, p.t, `${c} flicks`); }); }) },
+    { key: 'scenic-route', icon: '🗺️', name: 'Scenic Route', desc: 'Won a marble race through the slowest lane',
+      test: (h, award) => h.picks.forEach(p => { if (p.marble && (p.marble.lanes || []).some(l => l.winnerSlowest)) award(p.w, p.t, ''); }) },
+    { key: 'wrecking-ball', icon: '💥', name: 'Wrecking Ball', desc: 'Knocked three or more tops out of the ring in one battle',
+      test: (h, award) => h.picks.forEach(p => { if (p.ko) Object.entries(p.ko).forEach(([id, list]) => { if (list.length >= 3) award(id, p.t, `${list.length} knocked out`); }); }) },
+    { key: 'full-house', icon: '🎰', name: 'Full House', desc: 'Picked on every game',
+      test: (h, award) => { const seen = {}; h.picks.forEach(p => { const s = seen[p.w] = seen[p.w] || new Set(); if (s.has(p.game)) return; s.add(p.game);
+        if (Object.keys(GAMES).every(g => s.has(g))) award(p.w, p.t, ''); }); } },
+    { key: 'first-snow', icon: '❄️', name: 'First Snow', desc: 'Picked first on the first snowy standup of the winter',
+      test: (h, award) => { const seasons = new Set(); h.sessions.forEach(sess => { const p = sess.picks[0]; if (!p.winter) return;
+        const d = new Date(p.t), season = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); if (seasons.has(season)) return; seasons.add(season);
+        award(p.w, p.t, ''); }); } },
+    { key: 'fashionably-late', icon: '⏰', name: 'Fashionably Late', desc: 'Added to the draw after the standup had started',
+      test: (h, award) => h.sessions.forEach(sess => { const seen = new Set(); sess.picks.forEach(p => (p.late || []).forEach(id => { if (!seen.has(id)){ seen.add(id); award(id, p.t, ''); } })); }) }
+  ];
+  const byKey = Object.fromEntries(LIST.map(a => [a.key, a]));
+  function monthName(m){ const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
+  // a run of standups (in order) where test(session, person) holds; standups the person wasn't in don't break it
+  function streaks(h, test, len, award, what){
+    for (const id of h.ids){ let run = 0;
+      for (const sess of h.sessions){ if (!sess.field.has(id)) continue; if (test(sess, id)){ run++; if (run >= len) award(id, sess.end, `${what} ${run} in a row`); } else run = 0; } }
+  }
+  function prepare(st){
+    const picks = (st.picks || []).slice().sort((a, b) => a.t - b.t), by = new Map();
+    picks.forEach(p => { if (!by.has(p.s)) by.set(p.s, []); by.get(p.s).push(p); });
+    const sessions = [...by.values()].map(list => { list.sort((a, b) => a.pos - b.pos || a.t - b.t); const field = new Set(); list.forEach(p => (p.field || []).forEach(id => field.add(id)));
+      return { picks: list, day: list[0].day, start: list[0].t, end: list[list.length - 1].t, first: list[0].w, last: list[list.length - 1].w, field }; }).sort((a, b) => a.start - b.start);
+    const ids = new Set(); picks.forEach(p => { ids.add(p.w); (p.field || []).forEach(id => ids.add(id)); });
+    const now = new Date();
+    return { picks, sessions, ids: [...ids], nowMonth: now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') };
+  }
+  // every achievement earned: [{ key, id (person), t (when), detail }], the first time each person met each rule
+  function compute(st){
+    const h = prepare(st), got = new Map();
+    for (const a of LIST){ try { a.test(h, (id, t, detail) => { const k = a.key + '|' + id, prev = got.get(k); if (!prev || t < prev.t) got.set(k, { key: a.key, id, t, detail }); }); } catch (e) { console.warn('achievement', a.key, e); } }
+    return [...got.values()].sort((a, b) => a.t - b.t);
+  }
+  const earnedKeys = st => new Set(compute(st).map(e => e.key + '|' + e.id));
+  let live = false; try { live = localStorage.getItem(LIVE_KEY) === '1'; } catch (e) {}
+  function setLive(on){ live = !!on; try { if (on) localStorage.setItem(LIVE_KEY, '1'); else localStorage.removeItem(LIVE_KEY); } catch (e) {} }
+  // pop-ups for newly earned ones (only when switched on)
+  function toastNew(before, after, st){
+    const fresh = [...after].filter(k => !before.has(k)); if (!fresh.length) return;
+    let box = document.getElementById('achToasts');
+    if (!box){ box = document.createElement('div'); box.id = 'achToasts'; box.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none'; document.body.appendChild(box); }
+    fresh.forEach((k, i) => { const [key, id] = k.split('|'), a = byKey[key], who = (st.people[id] && st.people[id].name) || 'Someone';
+      const el = document.createElement('div'); el.style.cssText = 'background:#16181B;color:#fff;border:2px solid #F26B1D;border-radius:12px;padding:10px 16px;font:600 16px/1.3 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transform:translateY(12px);transition:opacity .35s,transform .35s';
+      el.textContent = `🏆 ${who} earned ${a.icon} ${a.name}`;
+      setTimeout(() => { box.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 1; el.style.transform = 'none'; }); }, i * 900);
+      setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, 5200 + i * 900); });
+  }
+  return { LIST, byKey, GAMES, compute, earnedKeys, prepare, toastNew, live: () => live, setLive, LIVE_KEY, monthName };
+})();
+/*ACH-END*/
 // ---------- people ----------
 function person(id){
   const p = DATA.st.people[id] || {}, cur = DATA.pics[id] || {};
@@ -234,6 +339,13 @@ function render(){
   const ringer = best('ringOuts'); if (ringer) awards.push(['\u{1F4A5}', 'Knocked out', ringer.id, `Knocked out of the ring ${ringer.ringOuts} time${ringer.ringOuts === 1 ? '' : 's'}`]);
   if (C.firstStreak.n >= 2) awards.push(['\u{1F525}', 'First-pick streak', C.firstStreak.id, `Picked first in ${C.firstStreak.n} standups in a row`]);
   html += `<section><h2>Awards</h2><p class="sub">${esc(label[0].toUpperCase() + label.slice(1))}.</p><div class="grid3">${awards.map(([ic, t, id, d]) => { const p = person(id); return `<div class="award"><div class="ic" aria-hidden="true">${ic}</div><div><h3>${esc(t)}</h3><div class="w">${avatar(p)}${esc(p.name)}</div><div class="d">${esc(d)}</div></div></div>`; }).join('')}</div></section>`;
+  // achievements: earned in this period, then the all-time cabinet
+  const allAch = ACH.compute(DATA.st), inPer = allAch.filter(e => period === 'all' || localMonth(e.t) === period).reverse();
+  html += `<section><h2>Achievements</h2><p class="sub">${inPer.length ? `Earned in ${esc(label)}, newest first.` : `None earned in ${esc(label)} yet.`} Each one can only be earned once.</p>${inPer.length ? `<div class="achs">${inPer.map(e => { const a = ACH.byKey[e.key], p = person(e.id);
+    return `<div class="ach"><div class="big" aria-hidden="true">${a.icon}</div><div><h3>${esc(a.name)}</h3><div class="w">${avatar(p)}${esc(p.name)}</div><div class="d">${esc(a.desc)}${e.detail ? ' · ' + esc(e.detail) : ''} · ${new Date(e.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div></div></div>`; }).join('')}</div>` : ''}</section>`;
+  const cabPeople = [...new Set([...people.map(p => p.id), ...allAch.map(e => e.id)])].sort((a, b) => allAch.filter(e => e.id === b).length - allAch.filter(e => e.id === a).length || person(a).name.localeCompare(person(b).name));
+  html += `<section><h2>Trophy cabinet</h2><p class="sub">Every achievement, all time. Hover an icon for what it's for.</p><div class="card tbl-wrap"><table class="cab" id="cabTbl"><thead><tr><th scope="col"><span>Person</span></th>${ACH.LIST.map(a => `<th scope="col" class="ai" data-tip="${esc(a.name + ': ' + a.desc)}">${a.icon}</th>`).join('')}<th scope="col" aria-sort="descending"><span>Total</span></th></tr></thead><tbody>${cabPeople.map(id => { const mine = allAch.filter(e => e.id === id);
+    return `<tr><td data-v="${esc(person(id).name)}" style="text-align:left">${whoHTML(id)}</td>${ACH.LIST.map(a => { const e = mine.find(x => x.key === a.key); return `<td data-v="${e ? 1 : 0}"${e ? ` data-tip="${esc(a.name + ', ' + new Date(e.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + (e.detail ? ' · ' + e.detail : ''))}"` : ' class="dim"'}>${a.icon}</td>`; }).join('')}<td data-v="${mine.length}">${mine.length} / ${ACH.LIST.length}</td></tr>`; }).join('')}</tbody></table></div></section>`;
   // charts
   const maxPick = Math.max(1, ...people.map(p => p.picked));
   html += `<section><h2>Who got picked</h2><p class="sub">Confirmed picks in ${esc(label)}. Hover a bar for details.</p><div class="card">${bars(byPicked.map(p => ({ id: p.id, v: p.picked, extra: p.first ? `${p.first} first` : '' })), 'picks', maxPick)}</div></section>`;
@@ -257,7 +369,7 @@ function render(){
   html += `<section><h2>Standups</h2><p class="sub">Pick order for each standup, newest first.</p><div class="card" id="standups">${sess.slice(0, 12).map(standupHTML).join('')}${sess.length > 12 ? `<button class="more-btn" id="moreSess">Show all ${sess.length}</button>` : ''}</div></section>`;
   html += toolsHTML();
   main.innerHTML = html;
-  ['peopleTbl', 'gameTbl'].forEach(id => { const t = document.getElementById(id); if (t) sortable(t); });
+  ['peopleTbl', 'gameTbl', 'cabTbl'].forEach(id => { const t = document.getElementById(id); if (t) sortable(t); });
   const mb = $('#moreSess'); if (mb) mb.onclick = () => { $('#standups').innerHTML = sess.map(standupHTML).join(''); };
   wireTools();
 }
@@ -274,7 +386,7 @@ function toolsHTML(){
     <button class="btn" id="exportBtn">Export</button>
     <label class="btn ghost" style="position:relative;overflow:hidden">Import<input type="file" id="importFile" accept="application/json,.json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
     <button class="btn danger" id="clearBtn">Clear statistics</button>
-  </div><p class="msg" id="msg" role="status"></p></section>`;
+  </div><label class="toggle"><input type="checkbox" id="achLive"${ACH.live() ? ' checked' : ''}> Show achievement pop-ups in Rendomiser when someone earns one (off keeps them a secret)</label><p class="msg" id="msg" role="status"></p></section>`;
 }
 function say(t){ const m = $('#msg'); if (m) m.textContent = t; }
 function recapText(){
@@ -292,6 +404,7 @@ function recapText(){
   return lines.join('\n');
 }
 function wireTools(){
+  const al = $('#achLive'); if (al) al.onchange = () => { ACH.setLive(al.checked); say(al.checked ? 'Pop-ups are on: Rendomiser will announce achievements as they are earned.' : 'Pop-ups are off: achievements stay a secret until you show this page.'); };
   const cr = $('#copyRecap');
   cr.onclick = async () => { const t = recapText(); if (!t){ say('Nothing to recap for this period.'); return; } try { await navigator.clipboard.writeText(t); say('Recap copied, ready to paste into Teams.'); } catch (e) { say(t); } };
   $('#exportBtn').onclick = () => {
