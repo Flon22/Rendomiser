@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rendomiser Wrapped</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0E0E0E">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23F89728'/><text x='32' y='46' text-anchor='middle' font-family='Arial,Helvetica,sans-serif' font-weight='900' font-size='38' fill='%23000'>W</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0E0E0E; --surface:#1A1A1A; --surface-2:#141414; --ink:#F2F2F2; --muted:#A8A8A8; --faint:#6E6E6E; --line:#2E2E2E;
+  --brass:#F89728; --focus:#8DB4FF;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 16px/1.45 var(--body);overflow:hidden}
+:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+button,select,input{font:inherit}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.deck{position:fixed;inset:0;z-index:1}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;padding:6vh 8vw;opacity:0;visibility:hidden;transform:translateY(24px);transition:opacity .5s ease,transform .5s ease,visibility 0s .5s}
+.slide.on{opacity:1;visibility:visible;transform:none;transition:opacity .5s ease,transform .5s ease}
+.slide.off-up{transform:translateY(-24px)}
+.kicker{font:800 clamp(.8rem,1.3vw,1.05rem)/1.2 var(--body);letter-spacing:.16em;text-transform:uppercase;color:var(--brass);margin:0 0 1.6vh}
+.title{font:900 clamp(2.4rem,6.4vw,6.2rem)/1 var(--body);letter-spacing:-.035em;margin:0}
+.title small{display:block;font-size:.42em;letter-spacing:-.02em;color:var(--muted);font-weight:700;margin-top:1.6vh}
+.lead{font:600 clamp(1.05rem,1.9vw,1.6rem)/1.35 var(--body);color:var(--muted);max-width:44ch;margin:2.4vh 0 0}
+.mark{display:inline-block;width:.62em;height:.62em;background:var(--brass);margin-right:.25em;vertical-align:.04em}
+.big-who{display:flex;align-items:center;gap:clamp(14px,2vw,28px);margin-top:3.5vh}
+.big-who .av{width:clamp(72px,10vw,140px);height:clamp(72px,10vw,140px)}
+.big-who .nm{font:900 clamp(2.2rem,5.4vw,5rem)/1 var(--body);letter-spacing:-.03em}
+.big-who .why{font:600 clamp(1rem,1.7vw,1.45rem)/1.3 var(--body);color:var(--muted);margin-top:.6vh}
+.av{border-radius:50%;object-fit:cover;flex:none;display:block}
+.nums{display:flex;flex-wrap:wrap;gap:clamp(20px,4vw,64px);margin-top:5vh}
+.num .v{font:900 clamp(2.6rem,6.2vw,5.8rem)/1 var(--body);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.num .l{font:700 clamp(.75rem,1.1vw,.95rem)/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:1vh}
+.bars{display:grid;grid-template-columns:auto 1fr;gap:1.3vh 18px;align-items:center;margin-top:4vh;max-width:1100px}
+.bars .who{display:flex;align-items:center;gap:10px;font:700 clamp(.95rem,1.5vw,1.25rem)/1 var(--body);white-space:nowrap}
+.bars .who .av{width:clamp(26px,2.6vw,38px);height:clamp(26px,2.6vw,38px)}
+.track{display:flex;align-items:center;height:clamp(22px,2.6vh,30px)}
+.bar{height:100%;background:var(--brass);border-radius:0 5px 5px 0;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.bar.dim{background:#5a4a33}
+.bar-v{margin-left:12px;font:800 clamp(.95rem,1.5vw,1.25rem)/1 var(--body);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar-v small{color:var(--muted);font-weight:600;margin-left:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;margin-top:4vh;max-width:1300px}
+.card{background:var(--surface);border-top:3px solid var(--brass);padding:16px 18px;opacity:0;transform:translateY(14px);transition:opacity .45s,transform .45s}
+.slide.on .card{opacity:1;transform:none}
+.card .ic{font-size:clamp(1.6rem,2.4vw,2.2rem);line-height:1}
+.card h3{margin:.8vh 0 0;font:800 clamp(1rem,1.5vw,1.3rem)/1.2 var(--body)}
+.card .w{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:700}
+.card .w .av{width:24px;height:24px}
+.card .d{color:var(--muted);font-size:.88rem;margin-top:4px}
+.card .k{font:700 .7rem/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.card .big{font:900 clamp(1.6rem,2.8vw,2.5rem)/1.05 var(--body);letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.person{display:grid;grid-template-columns:auto 1fr;gap:clamp(20px,4vw,60px);align-items:center}
+.person .av{width:clamp(110px,16vw,220px);height:clamp(110px,16vw,220px)}
+.facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px 28px;margin-top:3vh}
+.fact .v{font:900 clamp(1.5rem,2.6vw,2.4rem)/1.05 var(--body);font-variant-numeric:tabular-nums}
+.fact .l{font:700 .72rem/1.2 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:4px}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:3vh}
+.badge{background:var(--surface);padding:7px 12px 7px 9px;font-weight:700;display:inline-flex;gap:8px;align-items:center}
+.line{font:600 clamp(1rem,1.7vw,1.4rem)/1.35 var(--body);color:var(--ink);margin-top:3vh;max-width:50ch}
+.line::before{content:'“';color:var(--brass)} .line::after{content:'”';color:var(--brass)}
+/* cover */
+.cover-form{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:5vh}
+.field{display:flex;flex-direction:column;gap:6px}
+.field span{font:700 .72rem/1 var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+select,input[type=date]{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:11px 12px;font-weight:600;min-width:250px;color-scheme:dark}
+.btn{background:var(--brass);color:#000;border:none;padding:13px 22px;font:800 .8rem/1 var(--body);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.note{color:var(--muted);font-size:.9rem;margin-top:2vh;max-width:60ch}
+.msg{color:var(--brass);font-weight:700;min-height:1.4em;margin-top:14px}
+/* chrome */
+.prog{position:fixed;top:0;left:0;right:0;display:flex;gap:4px;padding:10px 12px;z-index:3}
+.prog i{flex:1;height:3px;background:#333;border-radius:2px;overflow:hidden}
+.prog i.done{background:var(--brass)}
+.hud{position:fixed;right:14px;bottom:12px;z-index:3;display:flex;gap:8px;align-items:center;color:var(--faint);font-size:.78rem}
+.hud button{background:transparent;border:1px solid var(--line);color:var(--muted);padding:7px 10px;cursor:pointer;font-weight:700}
+.hud button:hover{color:var(--ink)}
+.brand{position:fixed;left:14px;bottom:12px;z-index:3;display:flex;gap:8px;align-items:center;font:800 .85rem/1 var(--body);color:var(--muted)}
+.brand i{width:12px;height:12px;background:var(--brass)}
+@media (prefers-reduced-motion:reduce){ .slide,.bar,.card{transition:none!important} }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="prog" id="prog" aria-hidden="true"></div>
+<main class="deck" id="deck" aria-live="polite"></main>
+<div class="brand" aria-hidden="true"><i></i>Rendomiser Wrapped</div>
+<div class="hud" id="hud" hidden><span id="pageNo"></span><button id="prevBtn" aria-label="Previous slide">←</button><button id="nextBtn" aria-label="Next slide">→</button><button id="fsBtn">Full screen</button></div>
+<script>
+'use strict';
+/*ACH-START*/
+// ---- achievements: one-off awards worked out from the stats each time (nothing extra is stored), so rules can be
+// tweaked later and apply back over the whole history. Shared, word for word, by the app, /statistics and /wrapped.
+const ACH = (() => {
+  const GAMES = { wheel: 'Wheel', plinko: 'Pinball', race: 'Horse race', marbles: 'Marble race', battle: 'Spinning tops' };
+  const LIVE_KEY = 'rendomiser-ach-live';
+  const WIZARD = 5000; // a pinball score this high is roughly a 1-in-15 game
+  // Each rule gets the prepared history and calls award(person, time, detail) for every time it's met; only the first counts.
+  const LIST = [
+    { key: 'early-bird', icon: '🐦', name: 'Early Bird', desc: 'Picked first three standups running',
+      test: (h, award) => streaks(h, (sess, id) => sess.first === id, 3, award, 'first') },
+    { key: 'closer', icon: '🎬', name: 'Closer', desc: 'Picked last three standups running',
+      test: (h, award) => streaks(h, (sess, id) => sess.picks.length >= 2 && sess.last === id, 3, award, 'last') },
+    { key: 'groundhog', icon: '🔁', name: 'Groundhog Day', desc: 'Picked in the same position three standups running',
+      test: (h, award) => {
+        for (const id of h.ids){ let run = 0, pos = null;
+          for (const sess of h.sessions){ const p = sess.picks.find(x => x.w === id); if (!p){ if (sess.field.has(id)){ run = 0; pos = null; } continue; }
+            if (p.pos === pos) run++; else { run = 1; pos = p.pos; }
+            if (run >= 3) award(id, p.t, `#${pos} three times in a row`); } } } },
+    { key: 'untouchable', icon: '🛡️', name: 'Untouchable', desc: 'Never picked first in a whole month (of at least 10 standups)',
+      test: (h, award) => {
+        const months = {}; h.sessions.forEach(sess => { (months[sess.day.slice(0, 7)] = months[sess.day.slice(0, 7)] || []).push(sess); });
+        const nowM = h.nowMonth;
+        Object.entries(months).forEach(([m, list]) => { if (m >= nowM) return; // only months that have finished
+          for (const id of h.ids){ const inIt = list.filter(sess => sess.field.has(id)); if (inIt.length < 10) continue;
+            if (!inIt.some(sess => sess.first === id)) award(id, inIt[inIt.length - 1].end, `${monthName(m)}: ${inIt.length} standups, never first`); } }); } },
+    { key: 'last-standing', icon: '🧍', name: 'Last One Standing', desc: 'Left in the draw after everyone else had gone',
+      test: (h, award) => h.sessions.forEach(sess => { const p = sess.picks[sess.picks.length - 1]; if (sess.picks.length >= 3 && p.field.length === 1) award(p.w, p.t, `after ${sess.picks.length - 1} others`); }) },
+    { key: 'pinball-wizard', icon: '🧙', name: 'Pinball Wizard', desc: `Scored ${WIZARD.toLocaleString('en-GB')} or more at pinball`,
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'plinko' && p.score >= WIZARD) award(p.w, p.t, `${p.score.toLocaleString('en-GB')} points`); }) },
+    { key: 'high-score', icon: '👑', name: 'High Score', desc: 'Set a new all-time pinball record',
+      test: (h, award) => { let best = -1, games = 0;
+        h.picks.forEach(p => { if (p.game !== 'plinko' || typeof p.score !== 'number') return; games++;
+          if (p.score > best){ if (games > 3) award(p.w, p.t, `${p.score.toLocaleString('en-GB')} points`); best = p.score; } }); } },
+    { key: 'clear-round', icon: '🐎', name: 'Clear Round', desc: 'Won the horse race without touching a fence',
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'race' && p.horse && p.horse.fences > 0 && !p.horse.clips[p.w] && !p.horse.refusals[p.w]) award(p.w, p.t, `${p.horse.fences} fence${p.horse.fences > 1 ? 's' : ''}, all clear`); }) },
+    { key: 'steeplechaser', icon: '🏇', name: 'Steeplechaser', desc: 'Won a horse race over four fences',
+      test: (h, award) => h.picks.forEach(p => { if (p.game === 'race' && p.horse && p.horse.fences >= 4) award(p.w, p.t, ''); }) },
+    { key: 'flipped-out', icon: '🪀', name: 'Flipped Out', desc: 'Flicked by flippers three or more times in one marble race',
+      test: (h, award) => h.picks.forEach(p => { if (p.marble) Object.entries(p.marble.flips || {}).forEach(([id, c]) => { if (c >= 3) award(id, p.t, `${c} flicks`); }); }) },
+    { key: 'scenic-route', icon: '🗺️', name: 'Scenic Route', desc: 'Won a marble race through the slowest lane',
+      test: (h, award) => h.picks.forEach(p => { if (p.marble && (p.marble.lanes || []).some(l => l.winnerSlowest)) award(p.w, p.t, ''); }) },
+    { key: 'wrecking-ball', icon: '💥', name: 'Wrecking Ball', desc: 'Knocked three or more tops out of the ring in one battle',
+      test: (h, award) => h.picks.forEach(p => { if (p.ko) Object.entries(p.ko).forEach(([id, list]) => { if (list.length >= 3) award(id, p.t, `${list.length} knocked out`); }); }) },
+    { key: 'full-house', icon: '🎰', name: 'Full House', desc: 'Picked on every game',
+      test: (h, award) => { const seen = {}; h.picks.forEach(p => { const s = seen[p.w] = seen[p.w] || new Set(); if (s.has(p.game)) return; s.add(p.game);
+        if (Object.keys(GAMES).every(g => s.has(g))) award(p.w, p.t, ''); }); } },
+    { key: 'first-snow', icon: '❄️', name: 'First Snow', desc: 'Picked first on the first snowy standup of the winter',
+      test: (h, award) => { const seasons = new Set(); h.sessions.forEach(sess => { const p = sess.picks[0]; if (!p.winter) return;
+        const d = new Date(p.t), season = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getFullYear(); if (seasons.has(season)) return; seasons.add(season);
+        award(p.w, p.t, ''); }); } },
+    { key: 'fashionably-late', icon: '⏰', name: 'Fashionably Late', desc: 'Added to the draw after the standup had started',
+      test: (h, award) => h.sessions.forEach(sess => { const seen = new Set(); sess.picks.forEach(p => (p.late || []).forEach(id => { if (!seen.has(id)){ seen.add(id); award(id, p.t, ''); } })); }) }
+  ];
+  const byKey = Object.fromEntries(LIST.map(a => [a.key, a]));
+  function monthName(m){ const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); }
+  // a run of standups (in order) where test(session, person) holds; standups the person wasn't in don't break it
+  function streaks(h, test, len, award, what){
+    for (const id of h.ids){ let run = 0;
+      for (const sess of h.sessions){ if (!sess.field.has(id)) continue; if (test(sess, id)){ run++; if (run >= len) award(id, sess.end, `${what} ${run} in a row`); } else run = 0; } }
+  }
+  function prepare(st){
+    const picks = (st.picks || []).slice().sort((a, b) => a.t - b.t), by = new Map();
+    picks.forEach(p => { if (!by.has(p.s)) by.set(p.s, []); by.get(p.s).push(p); });
+    const sessions = [...by.values()].map(list => { list.sort((a, b) => a.pos - b.pos || a.t - b.t); const field = new Set(); list.forEach(p => (p.field || []).forEach(id => field.add(id)));
+      return { picks: list, day: list[0].day, start: list[0].t, end: list[list.length - 1].t, first: list[0].w, last: list[list.length - 1].w, field }; }).sort((a, b) => a.start - b.start);
+    const ids = new Set(); picks.forEach(p => { ids.add(p.w); (p.field || []).forEach(id => ids.add(id)); });
+    const now = new Date();
+    return { picks, sessions, ids: [...ids], nowMonth: now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') };
+  }
+  // every achievement earned: [{ key, id (person), t (when), detail }], the first time each person met each rule
+  function compute(st){
+    const h = prepare(st), got = new Map();
+    for (const a of LIST){ try { a.test(h, (id, t, detail) => { const k = a.key + '|' + id, prev = got.get(k); if (!prev || t < prev.t) got.set(k, { key: a.key, id, t, detail }); }); } catch (e) { console.warn('achievement', a.key, e); } }
+    return [...got.values()].sort((a, b) => a.t - b.t);
+  }
+  const earnedKeys = st => new Set(compute(st).map(e => e.key + '|' + e.id));
+  let live = false; try { live = localStorage.getItem(LIVE_KEY) === '1'; } catch (e) {}
+  function setLive(on){ live = !!on; try { if (on) localStorage.setItem(LIVE_KEY, '1'); else localStorage.removeItem(LIVE_KEY); } catch (e) {} }
+  // pop-ups for newly earned ones (only when switched on)
+  function toastNew(before, after, st){
+    const fresh = [...after].filter(k => !before.has(k)); if (!fresh.length) return;
+    let box = document.getElementById('achToasts');
+    if (!box){ box = document.createElement('div'); box.id = 'achToasts'; box.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none'; document.body.appendChild(box); }
+    fresh.forEach((k, i) => { const [key, id] = k.split('|'), a = byKey[key], who = (st.people[id] && st.people[id].name) || 'Someone';
+      const el = document.createElement('div'); el.style.cssText = 'background:#16181B;color:#fff;border:2px solid #F26B1D;border-radius:12px;padding:10px 16px;font:600 16px/1.3 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);opacity:0;transform:translateY(12px);transition:opacity .35s,transform .35s';
+      el.textContent = `🏆 ${who} earned ${a.icon} ${a.name}`;
+      setTimeout(() => { box.appendChild(el); requestAnimationFrame(() => { el.style.opacity = 1; el.style.transform = 'none'; }); }, i * 900);
+      setTimeout(() => { el.style.opacity = 0; setTimeout(() => el.remove(), 400); }, 5200 + i * 900); });
+  }
+  return { LIST, byKey, GAMES, compute, earnedKeys, prepare, toastNew, live: () => live, setLive, LIVE_KEY, monthName };
+})();
+/*ACH-END*/
+const STATS_KEY = 'rendomiser-stats-v1', LIST_KEY = 'lucky-dip-v1', WRAP_KEY = 'rendomiser-wrapped-v1';
+const GAMES = { wheel: ['🎡', 'Wheel'], plinko: ['🕹️', 'Pinball'], race: ['🏇', 'Horse race'], marbles: ['🏁', 'Marble race'], battle: ['🌀', 'Spinning tops'] };
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 0) => Number(n).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+const plural = (n, w, ws) => `${fmt(n)} ${n === 1 ? w : (ws || w + 's')}`;
+const dayLabel = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const pick1 = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- data ----------
+function load(){
+  let st = null, list = null, wrap = null;
+  try { st = JSON.parse(localStorage.getItem(STATS_KEY) || 'null'); } catch (e) {}
+  try { list = JSON.parse(localStorage.getItem(LIST_KEY) || 'null'); } catch (e) {}
+  try { wrap = JSON.parse(localStorage.getItem(WRAP_KEY) || 'null'); } catch (e) {}
+  if (!st || st.v !== 1 || !Array.isArray(st.picks)) st = { v: 1, people: {}, picks: [] };
+  const pics = {}; if (list) [...(list.options || []), ...(list.drawn || [])].forEach(o => { if (o && o.id) pics[o.id] = o; });
+  return { st, pics, list, wrap: wrap || {} };
+}
+const DATA = load();
+function person(id){ const p = DATA.st.people[id] || {}, cur = DATA.pics[id] || {}; return { id, name: cur.name || p.name || 'Someone', color: cur.color || p.color || '#555', img: cur.img || null }; }
+function lum(hex){ const n = parseInt(String(hex).slice(1), 16) || 0, f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(n >> 16) + 0.7152 * f(n >> 8 & 255) + 0.0722 * f(n & 255); }
+function avatar(p){
+  if (p.img) return `<img class="av" src="${esc(p.img)}" alt="">`;
+  const fg = lum(p.color) > 0.45 ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.88)';
+  return `<svg class="av" viewBox="0 0 100 100" aria-hidden="true" style="background:${esc(p.color)}"><circle cx="50" cy="40" r="20" fill="${fg}"/><path d="M13 96a37 33 0 0 1 74 0z" fill="${fg}"/></svg>`;
+}
+
+// ---------- the period: since the last time Wrapped was presented, by default ----------
+function periodOptions(){
+  const first = DATA.st.picks.length ? Math.min(...DATA.st.picks.map(p => p.t)) : Date.now(), now = new Date(), o = [];
+  if (DATA.wrap.lastPresented) o.push(['since', `Since last Wrapped (${dayLabel(DATA.wrap.lastPresented)})`, DATA.wrap.lastPresented]);
+  o.push(['30', 'Last 30 days', Date.now() - 30 * 864e5]);
+  o.push(['month', 'This month so far', new Date(now.getFullYear(), now.getMonth(), 1).getTime()]);
+  const all = ['all', `Everything (since ${dayLabel(first)})`, 0];
+  if (DATA.wrap.lastPresented) o.push(all); else o.unshift(all); // the first Wrapped covers everything so far
+  o.push(['custom', 'From a date…', null]);
+  return o;
+}
+
+// ---------- the numbers for a period ----------
+function analyse(from){
+  const picks = DATA.st.picks.filter(p => p.t >= from).sort((a, b) => a.t - b.t);
+  const by = new Map(); picks.forEach(p => { if (!by.has(p.s)) by.set(p.s, []); by.get(p.s).push(p); });
+  const sessions = [...by.values()].map(l => l.sort((a, b) => a.pos - b.pos)).sort((a, b) => a[0].t - b[0].t);
+  const ids = new Set(); picks.forEach(p => { ids.add(p.w); (p.field || []).forEach(i => ids.add(i)); });
+  const P = {}; ids.forEach(id => { P[id] = { id, picked: 0, first: 0, last: 0, inSess: 0, rel: [], games: {}, places: [], finLast: 0, best: null, ko: 0, kod: 0, flips: 0, clips: 0, refusals: 0, hits: 0, wins: {} }; });
+  const games = {}; let hi = null;
+  picks.forEach(p => {
+    const q = P[p.w]; q.picked++; q.games[p.game] = (q.games[p.game] || 0) + 1; games[p.game] = (games[p.game] || 0) + 1;
+    if (Array.isArray(p.order) && p.order.length > 1){ const L = p.order.length; p.order.forEach((id, k) => { if (!P[id]) return; P[id].places.push((L - 1 - k) / (L - 1)); if (k === L - 1) P[id].finLast++; }); }
+    if (typeof p.score === 'number'){ if (!hi || p.score > hi.score) hi = { score: p.score, w: p.w, t: p.t }; if (q.best == null || p.score > q.best) q.best = p.score; }
+    if (p.ko) Object.entries(p.ko).forEach(([id, l]) => { if (P[id]) P[id].ko += l.length; l.forEach(v => { if (P[v]) P[v].kod++; }); });
+    if (p.marble) Object.entries(p.marble.flips || {}).forEach(([id, c]) => { if (P[id]) P[id].flips += c; });
+    if (p.horse){ Object.entries(p.horse.clips || {}).forEach(([id, c]) => { if (P[id]) P[id].clips += c; }); Object.entries(p.horse.refusals || {}).forEach(([id, c]) => { if (P[id]) P[id].refusals += c; }); }
+  });
+  // position in each standup, as a share of the way through it: 0 = first, 1 = last (or never reached)
+  let streak = { id: null, n: 0 }, run = { id: null, n: 0 };
+  sessions.forEach(l => {
+    const field = new Set(); l.forEach(p => (p.field || []).forEach(i => field.add(i))); const N = field.size;
+    field.forEach(id => { P[id].inSess++; const p = l.find(x => x.w === id); if (N > 1) P[id].rel.push(p ? (p.pos - 1) / (N - 1) : 1); });
+    P[l[0].w].first++; run = run.id === l[0].w ? { id: run.id, n: run.n + 1 } : { id: l[0].w, n: 1 }; if (run.n > streak.n) streak = { ...run };
+    if (l.length > 1) P[l[l.length - 1].w].last++;
+  });
+  Object.values(P).forEach(q => { q.avgRel = q.rel.length ? q.rel.reduce((a, b) => a + b, 0) / q.rel.length : null; q.beat = q.places.length ? q.places.reduce((a, b) => a + b, 0) / q.places.length : null; });
+  const ach = ACH.compute(DATA.st).filter(e => e.t >= from);
+  return { from, picks, sessions, P, people: Object.values(P), games, hi, streak, ach };
+}
+
+// ---------- slides ----------
+const leaders = (people, f, min = 1) => people.filter(p => f(p) >= min).sort((a, b) => f(b) - f(a) || person(a.id).name.localeCompare(person(b.id).name));
+function barsHTML(rows, fmtV, max){
+  max = max || Math.max(...rows.map(r => r.v), 1);
+  return `<div class="bars">${rows.map((r, i) => { const p = person(r.id);
+    return `<div class="who">${avatar(p)}${esc(p.name)}</div><div class="track"><div class="bar${i ? ' dim' : ''}" data-w="${(r.v / max * 72).toFixed(1)}"></div><span class="bar-v">${fmtV(r.v)}${r.extra ? `<small>${esc(r.extra)}</small>` : ''}</span></div>`; }).join('')}</div>`;
+}
+function bigWho(id, why){ const p = person(id); return `<div class="big-who">${avatar(p)}<div><div class="nm">${esc(p.name)}</div><div class="why">${why}</div></div></div>`; }
+function countUp(n){ return `<span class="count" data-n="${n}">0</span>`; }
+
+function buildSlides(A){
+  const S = [], label = periodLabel(A.from);
+  const nS = A.sessions.length;
+  S.push(`<p class="kicker">${esc(label)}</p><h1 class="title"><span class="mark"></span>Rendomiser<br>Wrapped</h1>
+    <div class="nums"><div class="num"><div class="v">${countUp(nS)}</div><div class="l">Standups</div></div><div class="num"><div class="v">${countUp(A.picks.length)}</div><div class="l">Picks</div></div>
+    <div class="num"><div class="v">${countUp(A.people.length)}</div><div class="l">People</div></div><div class="num"><div class="v">${countUp(A.ach.length)}</div><div class="l">Achievements</div></div></div>`);
+  // first
+  const firsts = leaders(A.people, p => p.first);
+  if (firsts.length) S.push(`<p class="kicker">Opening act</p><h2 class="title">The Early Bird</h2>${bigWho(firsts[0].id, `Picked first in ${plural(firsts[0].first, 'standup')}${firsts[0].first === A.streak.n && A.streak.id === firsts[0].id && A.streak.n > 1 ? `, ${A.streak.n} in a row at one point` : ''}`)}
+    ${firsts.length > 1 ? barsHTML(firsts.slice(0, 5).map(p => ({ id: p.id, v: p.first })), v => plural(v, 'time')) : ''}`);
+  // last
+  const lasts = leaders(A.people, p => p.last);
+  if (lasts.length) S.push(`<p class="kicker">Headline act</p><h2 class="title">Saved the best for last</h2>${bigWho(lasts[0].id, `The last pick of ${plural(lasts[0].last, 'standup')}`)}
+    ${lasts.length > 1 ? barsHTML(lasts.slice(0, 5).map(p => ({ id: p.id, v: p.last })), v => plural(v, 'time')) : ''}`);
+  // queue position
+  const q = A.people.filter(p => p.rel.length >= Math.max(2, nS * 0.3));
+  if (q.length >= 3){ const s = q.slice().sort((a, b) => a.avgRel - b.avgRel), f = s[0], l = s[s.length - 1];
+    S.push(`<p class="kicker">Where you usually go</p><h2 class="title">Front and back of the queue</h2>
+      <div class="cards"><div class="card"><div class="k">Usually early</div><div class="w">${avatar(person(f.id))}${esc(person(f.id).name)}</div><div class="big">${fmt(f.avgRel * 100)}%</div><div class="d">of the way through a standup, on average</div></div>
+      <div class="card"><div class="k">Usually late</div><div class="w">${avatar(person(l.id))}${esc(person(l.id).name)}</div><div class="big">${fmt(l.avgRel * 100)}%</div><div class="d">of the way through, on average (or not reached at all)</div></div></div>
+      ${barsHTML(s.map(p => ({ id: p.id, v: 1 - p.avgRel + 0.02, extra: '' })), v => '', 1.02).replace(/<span class="bar-v"><\/span>/g, '')}<p class="note">Longer bar = picked earlier on average.</p>`); }
+  // games
+  const gk = Object.entries(A.games).sort((a, b) => b[1] - a[1]);
+  if (gk.length){ const champs = gk.map(([g]) => { const c = leaders(A.people, p => p.games[g] || 0)[0]; return [g, c]; });
+    S.push(`<p class="kicker">Game of the period</p><h2 class="title">${GAMES[gk[0][0]][0]} ${esc(GAMES[gk[0][0]][1])}</h2><p class="lead">Chosen for ${plural(gk[0][1], 'pick')} of ${fmt(A.picks.length)}. Here's who each game picked most.</p>
+      <div class="cards">${champs.map(([g, c]) => `<div class="card"><div class="ic">${GAMES[g][0]}</div><h3>${esc(GAMES[g][1])}</h3><div class="d">${plural(A.games[g], 'pick')}</div>${c ? `<div class="w">${avatar(person(c.id))}${esc(person(c.id).name)} <span class="d" style="margin:0">× ${c.games[g]}</span></div>` : ''}</div>`).join('')}</div>`); }
+  // records
+  const rec = [];
+  if (A.hi) rec.push(['🕹️', 'Pinball high score', A.hi.w, fmt(A.hi.score), dayLabel(A.hi.t)]);
+  if (A.streak.n >= 2) rec.push(['🔥', 'First-pick streak', A.streak.id, `${A.streak.n} in a row`, 'standups opened back to back']);
+  const ko = leaders(A.people, p => p.ko)[0]; if (ko) rec.push(['💥', 'Most knock-outs', ko.id, fmt(ko.ko), 'tops sent out of the ring']);
+  const fl = leaders(A.people, p => p.flips)[0]; if (fl) rec.push(['🪀', 'Most flipped', fl.id, plural(fl.flips, 'flick'), 'by marble-race flippers']);
+  const bt = A.people.filter(p => p.places.length >= 3).sort((a, b) => b.beat - a.beat)[0]; if (bt) rec.push(['🏆', 'Best racer', bt.id, `${fmt(bt.beat * 100)}%`, 'of the field beaten on average, in races and battles']);
+  if (rec.length >= 2) S.push(`<p class="kicker">Records</p><h2 class="title">The record books</h2><div class="cards">${rec.map(([ic, k, id, v, d]) => `<div class="card"><div class="k">${ic} ${esc(k)}</div><div class="big">${esc(v)}</div><div class="w">${avatar(person(id))}${esc(person(id).name)}</div><div class="d">${esc(d)}</div></div>`).join('')}</div>`);
+  // gentle teasing
+  const tease = [];
+  const rear = leaders(A.people, p => p.finLast, 2)[0]; if (rear) tease.push(['🐢', 'Brought up the rear', rear.id, `Finished last in ${plural(rear.finLast, 'race or battle', 'races and battles')}`]);
+  const kod = leaders(A.people, p => p.kod, 2)[0]; if (kod) tease.push(['🎳', 'Ring-out regular', kod.id, `Knocked out of the ring ${plural(kod.kod, 'time')}`]);
+  const clip = leaders(A.people, p => p.clips + p.refusals * 2, 2)[0]; if (clip) tease.push(['🚧', 'Fence magnet', clip.id, `${plural(clip.clips, 'fence')} clipped${clip.refusals ? `, ${plural(clip.refusals, 'refusal')}` : ''}`]);
+  if (tease.length) S.push(`<p class="kicker">Honourable mentions</p><h2 class="title">Better luck next time</h2><div class="cards">${tease.map(([ic, k, id, d]) => `<div class="card"><div class="ic">${ic}</div><h3>${esc(k)}</h3><div class="w">${avatar(person(id))}${esc(person(id).name)}</div><div class="d">${esc(d)}</div></div>`).join('')}</div>`);
+  // achievements
+  const PER = 9, chunks = []; for (let i = 0; i < A.ach.length; i += PER) chunks.push(A.ach.slice(i, i + PER));
+  chunks.forEach((list, ci) => S.push(`<p class="kicker">Unlocked${chunks.length > 1 ? ` · ${ci + 1} of ${chunks.length}` : ''}</p><h2 class="title">Achievements</h2><p class="lead">${ci ? 'And there\'s more.' : `${plural(A.ach.length, 'achievement')} earned. Each one can only be earned once, ever.`}</p>
+    <div class="cards">${list.map((e, i) => { const a = ACH.byKey[e.key], p = person(e.id); return `<div class="card" style="transition-delay:${(0.25 + i * 0.12).toFixed(2)}s"><div class="ic">${a.icon}</div><h3>${esc(a.name)}</h3><div class="w">${avatar(p)}${esc(p.name)}</div><div class="d">${esc(a.desc)}${e.detail ? ' · ' + esc(e.detail) : ''}</div></div>`; }).join('')}</div>`));
+  // one per person
+  const everyone = A.people.filter(p => p.inSess > 0).sort((a, b) => person(a.id).name.localeCompare(person(b.id).name));
+  everyone.forEach(p => {
+    const me = person(p.id), fav = Object.entries(p.games).sort((a, b) => b[1] - a[1])[0], mine = A.ach.filter(e => e.id === p.id);
+    const facts = [[fmt(p.picked), 'Picks'], [fmt(p.first), 'Times first'], [fmt(p.last), 'Times last']];
+    if (p.avgRel != null) facts.push([`${fmt(p.avgRel * 100)}% in`, 'Usually picked']);
+    if (p.best != null) facts.push([fmt(p.best), 'Best pinball']);
+    if (p.beat != null) facts.push([`${fmt(p.beat * 100)}%`, 'Field beaten (avg)']);
+    S.push(`<p class="kicker">Your Wrapped</p><div class="person">${avatar(me)}<div><h2 class="title">${esc(me.name)}</h2>
+      <div class="facts">${facts.map(([v, l]) => `<div class="fact"><div class="v">${v}</div><div class="l">${esc(l)}</div></div>`).join('')}</div>
+      ${fav ? `<div class="badges"><span class="badge">${GAMES[fav[0]][0]} Most picked by ${esc(GAMES[fav[0]][1])} (${fav[1]})</span>${mine.map(e => `<span class="badge">${ACH.byKey[e.key].icon} ${esc(ACH.byKey[e.key].name)}</span>`).join('')}</div>` : (mine.length ? `<div class="badges">${mine.map(e => `<span class="badge">${ACH.byKey[e.key].icon} ${esc(ACH.byKey[e.key].name)}</span>`).join('')}</div>` : '')}
+      <p class="line">${esc(personLine(p, A))}</p></div></div>`);
+  });
+  S.push(`<p class="kicker">${esc(label)}</p><h2 class="title">That's a wrap</h2><p class="lead">Thanks for standing up. See you at the next draw.</p>
+    <div class="cover-form"><button class="btn" id="copyBtn">Copy recap for the group chat</button><button class="btn ghost" id="markBtn">Start the next Wrapped from today</button></div><p class="msg" id="endMsg" role="status"></p>`);
+  return S;
+}
+// a light-hearted one-liner for each person, from what stood out for them
+function personLine(p, A){
+  const n = person(p.id).name, opts = [];
+  if (p.first >= 3) opts.push(`Opened ${p.first} standups. Someone has to warm the room up.`);
+  if (p.last >= 3) opts.push(`Closed ${p.last} standups. Always leave them wanting more.`);
+  if (p.avgRel != null && p.avgRel < 0.35) opts.push(`Usually picked early. The randomiser clearly can't wait to hear from ${n}.`);
+  if (p.avgRel != null && p.avgRel > 0.65) opts.push(`Usually picked late. Building suspense, one standup at a time.`);
+  if (p.ko >= 3) opts.push(`${p.ko} tops knocked out of the ring. Nobody is safe.`);
+  if (p.kod >= 3) opts.push(`Knocked out of the ring ${p.kod} times, and still spinning.`);
+  if (p.flips >= 4) opts.push(`Flicked by flippers ${p.flips} times. Practically a pinball.`);
+  if (p.best != null && A.hi && p.best === A.hi.score) opts.push(`Holder of the pinball high score. Bow down.`);
+  if (p.clips >= 3) opts.push(`${p.clips} fences clipped. The horse is doing its best.`);
+  if (p.finLast >= 3) opts.push(`Last across the line ${p.finLast} times. Taking in the scenery.`);
+  if (!p.picked) opts.push(`Not picked once. Living proof that randomness is random.`);
+  if (!opts.length) opts.push(`Turned up, got picked, smashed it. Steady as they come.`);
+  return pick1(opts);
+}
+function periodLabel(from){
+  const a = from ? new Date(from) : (DATA.st.picks.length ? new Date(Math.min(...DATA.st.picks.map(p => p.t))) : new Date());
+  return `${a.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })} to ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}`;
+}
+function recapText(A){
+  const L = [`📊 Rendomiser Wrapped: ${periodLabel(A.from)}`, `${plural(A.sessions.length, 'standup')}, ${plural(A.picks.length, 'pick')}.`];
+  const f = leaders(A.people, p => p.first)[0]; if (f) L.push(`🐦 Early bird: ${person(f.id).name} (first ${plural(f.first, 'time')})`);
+  const l = leaders(A.people, p => p.last)[0]; if (l) L.push(`🎬 Saved for last: ${person(l.id).name} (${plural(l.last, 'time')})`);
+  const g = Object.entries(A.games).sort((a, b) => b[1] - a[1])[0]; if (g) L.push(`${GAMES[g[0]][0]} Most played: ${GAMES[g[0]][1]} (${plural(g[1], 'pick')})`);
+  if (A.hi) L.push(`🕹️ Pinball high score: ${fmt(A.hi.score)} by ${person(A.hi.w).name}`);
+  if (A.ach.length){ L.push('', '🏆 Achievements:'); A.ach.forEach(e => L.push(`${ACH.byKey[e.key].icon} ${person(e.id).name}: ${ACH.byKey[e.key].name}`)); }
+  return L.join('\n');
+}
+
+// ---------- the deck ----------
+let slides = [], cur = 0, A = null;
+const deck = $('#deck');
+function cover(){
+  const opts = periodOptions(), has = DATA.st.picks.length;
+  deck.innerHTML = `<section class="slide on" aria-label="Choose the period"><p class="kicker">Rendomiser</p><h1 class="title"><span class="mark"></span>Wrapped</h1>
+    ${has ? `<p class="lead">A look back at your standups. Pick the period, then present: click, Space or → to move on, ← to go back, F for full screen.</p>
+    <div class="cover-form"><label class="field"><span>Period</span><select id="per">${opts.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+    <label class="field" id="fromWrap" hidden><span>From</span><input type="date" id="fromDate"></label><button class="btn" id="go">Start</button></div><p class="note" id="perNote"></p>`
+    : `<p class="lead">No picks recorded in this browser yet. Statistics build up from every confirmed pick in Rendomiser on this computer.</p>`}</section>`;
+  $('#prog').innerHTML = ''; $('#hud').hidden = true; slides = [];
+  if (!has) return;
+  const per = $('#per'), note = () => { const from = fromOf(); const a = analyse(from); $('#perNote').textContent = a.picks.length ? `${plural(a.sessions.length, 'standup')} and ${plural(a.picks.length, 'pick')} in this period.` : 'Nothing recorded in this period yet.'; $('#go').disabled = a.sessions.length < 1; };
+  per.onchange = () => { $('#fromWrap').hidden = per.value !== 'custom'; note(); }; $('#fromDate').onchange = note;
+  const d = new Date(Date.now() - 30 * 864e5); $('#fromDate').value = d.toISOString().slice(0, 10);
+  note();
+  $('#go').onclick = start;
+}
+function fromOf(){ const k = $('#per').value; if (k === 'custom'){ const v = $('#fromDate').value; return v ? new Date(v + 'T00:00').getTime() : 0; } return periodOptions().find(o => o[0] === k)[2]; }
+function start(){
+  A = analyse(fromOf());
+  if (A.sessions.length < 3){ $('#perNote').textContent = `Only ${plural(A.sessions.length, 'standup')} in this period, so there's not much to wrap yet. It needs at least 3.`; return; }
+  slides = buildSlides(A);
+  deck.innerHTML = slides.map((h, i) => `<section class="slide" aria-roledescription="slide" aria-label="${i + 1} of ${slides.length}">${h}</section>`).join('');
+  $('#prog').innerHTML = slides.map(() => '<i></i>').join(''); $('#hud').hidden = false;
+  cur = -1; go(0);
+  $('#copyBtn').onclick = async e => { e.stopPropagation(); const t = recapText(A); try { await navigator.clipboard.writeText(t); $('#endMsg').textContent = 'Copied. Paste it into the group chat.'; } catch (err) { $('#endMsg').textContent = 'Couldn\'t copy here. Select and copy this instead: ' + t; } };
+  $('#markBtn').onclick = e => { e.stopPropagation(); DATA.wrap.lastPresented = Date.now(); try { localStorage.setItem(WRAP_KEY, JSON.stringify(DATA.wrap)); } catch (err) {} $('#endMsg').textContent = 'Done. Next time, Wrapped will start from today.'; };
+}
+function go(i){
+  if (!slides.length) return;
+  i = Math.max(0, Math.min(slides.length - 1, i)); if (i === cur) return;
+  const els = deck.querySelectorAll('.slide');
+  els.forEach((el, k) => { el.classList.toggle('on', k === i); el.classList.toggle('off-up', k < i); });
+  cur = i; $('#pageNo').textContent = `${i + 1} / ${slides.length}`;
+  $('#prog').querySelectorAll('i').forEach((el, k) => el.classList.toggle('done', k <= i));
+  const el = els[i];
+  setTimeout(() => el.querySelectorAll('.bar').forEach(b => { b.style.width = b.dataset.w + '%'; }), 250);
+  el.querySelectorAll('.count').forEach(c => { const n = +c.dataset.n, t0 = performance.now(), dur = 1100; const step = t => { const k = Math.min(1, (t - t0) / dur); c.textContent = fmt(Math.round(n * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
+}
+document.addEventListener('keydown', e => {
+  if (!slides.length || e.target.closest('select,input')) return;
+  if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)){ if (e.key === 'Enter' && e.target.closest('button')) return; e.preventDefault(); go(cur + 1); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)){ e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'Home') go(0); else if (e.key === 'End') go(slides.length - 1);
+  else if (e.key === 'Escape' && !document.fullscreenElement) cover();
+  else if (e.key === 'f' || e.key === 'F') fullscreen();
+});
+deck.addEventListener('click', e => { if (!slides.length || e.target.closest('button,a,select,input,label')) return; go(e.clientX < innerWidth * 0.25 ? cur - 1 : cur + 1); });
+$('#prevBtn').onclick = () => go(cur - 1); $('#nextBtn').onclick = () => go(cur + 1); $('#fsBtn').onclick = fullscreen;
+function fullscreen(){ try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (e) {} }
+cover();
+
+// ---------- snow, when Rendomiser's winter theme is on ----------
+(function(){
+  const st = DATA.list && DATA.list.winter || 'auto', d = new Date(), mo = d.getMonth();
+  const on = st === 'on' || (st !== 'off' && (mo === 11 || (mo === 0 && d.getDate() <= 6)));
+  if (!on || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = $('#snow'), g = c.getContext('2d'); let W, H, flakes = [];
+  const size = () => { W = c.width = innerWidth; H = c.height = innerHeight; const n = Math.round(W * H / 9000); while (flakes.length < n) flakes.push(mk(true)); flakes.length = n; };
+  const mk = any => ({ x: Math.random() * W, y: any ? Math.random() * H : -5, r: 0.6 + Math.random() * 1.9, v: 18 + Math.random() * 40, s: Math.random() * 6.28, a: 0.25 + Math.random() * 0.55 });
+  addEventListener('resize', size); size(); let last = performance.now();
+  (function f(t){ const dt = Math.min(0.05, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
+    for (const p of flakes){ p.y += p.v * dt; p.s += dt; p.x += Math.sin(p.s) * 12 * dt; if (p.y > H + 4){ Object.assign(p, mk(false)); }
+      g.globalAlpha = p.a; g.fillStyle = '#fff'; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.283); g.fill(); }
+    requestAnimationFrame(f); })(last);
+})();
+</script>
+</body>
+</html>
